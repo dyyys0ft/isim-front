@@ -578,7 +578,23 @@
     authBtn.textContent = 'Verificando…';
     try {
       await verificarCaptcha();
-      const { key, manifest } = await decryptManifest(doc1);
+      let key, manifest;
+      if (state.token && state.storageBase) {
+        // Ya hay token en la URL (enlace compartido)
+        ({ key, manifest } = await decryptManifest(doc1));
+      } else {
+        // No hay token → pedir al backend un manifiesto por cédula
+        const res = await fetch('/api/examenes/web', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-ISIM': '1' },
+          body: JSON.stringify({ cedula: doc1 })
+        });
+        const data = await res.json();
+        if (!data || !data.link) throw new Error('sin_link');
+        state.token = data.link.token;
+        state.storageBase = data.link.storageBase || '';
+        ({ key, manifest } = await decryptManifest(doc1));
+      }
       render(manifest, key);
     } catch (error) {
       reiniciarCaptcha();
