@@ -13,31 +13,41 @@ base de datos ni sesiones: el paquete se descifra en el navegador con la cédula
 | `index.html` | Pantalla de cédula y resultados |
 | `styles.css` | Diseño tipo ISIM |
 | `app.js` | Descifrado AES-256-GCM y render de exámenes |
-| `_redirects` | Rutas `/v/<token>` servidas por `index.html` |
 | `_headers` | CSP y cabeceras de seguridad |
+| `wrangler.jsonc` | Configuración del Worker (assets y fallback SPA) |
+| `.assetsignore` | Archivos que no se publican |
 
 No hay paso de compilación: los archivos se publican tal cual.
 
-## Despliegue en Cloudflare Pages
+## Despliegue en Cloudflare Workers
 
-### Opción A — conectado a GitHub (recomendado)
+El proyecto está conectado a GitHub mediante **Workers Builds**. Cada `push` a
+`main` ejecuta `npx wrangler deploy` y publica automáticamente.
 
-1. Cloudflare → **Workers & Pages → Create → Pages → Connect to Git**.
-2. Autorice GitHub y elija el repositorio `dyyys0ft/isim-front`.
-3. Rama de producción: `main`.
-4. Configuración de compilación:
-   - Framework preset: **None**
-   - Build command: **(vacío)**
-   - Build output directory: `/`
-5. **Save and Deploy**.
-6. Cloudflare le dará una URL como `https://isim-front.pages.dev`.
+Configuración del proyecto en Cloudflare:
 
-Desde ese momento, cada `push` a `main` publica automáticamente. Los cambios en
-otras ramas generan una vista previa.
+- **Deploy command:** `npx wrangler deploy`
+- **Build command:** vacío
+- **Root directory:** `/`
 
-### Opción B — subida manual
+La configuración vive en `wrangler.jsonc`:
 
-**Workers & Pages → Create → Pages → Upload assets** y subir esta carpeta completa.
+```jsonc
+{
+  "name": "isim-front",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "single-page-application"
+  }
+}
+```
+
+`not_found_handling` hace que cualquier ruta (`/v/<token>`) sirva `index.html`.
+**No use `_redirects`**: en Workers, `/* /index.html 200` se rechaza como bucle
+infinito.
+
+La URL queda como `https://<worker>.<subdominio>.workers.dev`. Cópiela en ISIM:
+**Ajustes → Enlaces → URL del visor**.
 
 ## Almacenamiento R2
 
