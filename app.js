@@ -671,16 +671,12 @@
     if (event.target === lightbox) $('#lightboxClose').click();
   };
 
-  // Si viene token en la URL (compartir enlace específico), cargar el manifest.
-  // Si no hay token, mostrar el formulario de login por cédula al instante.
-  if (state.token && state.storageBase) {
-    loadManifest();
-  } else {
-    show(auth);
-    const intro = $('#authIntro');
-    const name = paramsName();
-    if (name) intro.textContent = 'Ingrese la cédula de ' + name + ' dos veces para confirmar su identidad.';
-    iniciarCaptcha();
-    $('#doc1').focus();
-  }
+  // Este portal es para todos los pacientes: al cargar siempre mostramos el formulario de cédula.
+  // Si más tarde alguien comparte un enlace con token, puede ingresarlo y veremos el manifest.
+  show(auth);
+  const intro = $('#authIntro');
+  const name = paramsName();
+  if (name) intro.textContent = 'Ingrese la cédula de ' + name + ' dos veces para confirmar su identidad.';
+  iniciarCaptcha();
+  $('#doc1').focus();
 })();
