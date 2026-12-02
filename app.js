@@ -671,5 +671,16 @@
     if (event.target === lightbox) $('#lightboxClose').click();
   };
 
-  loadManifest();
+  // Si viene token en la URL (compartir enlace específico), cargar el manifest.
+  // Si no hay token, mostrar el formulario de login por cédula al instante.
+  if (state.token && state.storageBase) {
+    loadManifest();
+  } else {
+    show(auth);
+    const intro = $('#authIntro');
+    const name = paramsName();
+    if (name) intro.textContent = 'Ingrese la cédula de ' + name + ' dos veces para confirmar su identidad.';
+    iniciarCaptcha();
+    $('#doc1').focus();
+  }
 })();
