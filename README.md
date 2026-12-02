@@ -1,7 +1,13 @@
 # Portal de Resultados ISIM
 
-Aplicación estática que muestra los resultados cifrados de una paciente. No tiene
-base de datos ni sesiones: el paquete se descifra en el navegador con la cédula.
+Aplicación que muestra los exámenes cifrados de una paciente. No tiene base de
+datos ni sesiones: el paquete se descifra en el navegador con la cédula.
+
+El logo institucional (`logo.png`) aparece en el inicio de sesión y en la revisión.
+Cada examen muestra su **análisis médico** y su propia fecha de **disponible hasta**.
+La tabla incluye búsqueda, filtro por tipo y ordenamiento (fecha, nombre, tipo).
+Los botones **Ver** y **Descargar** usan iconos; si el examen tiene varios archivos,
+**Descargar** genera un único ZIP en el navegador (los archivos se descifran en memoria).
 
 - Repositorio: https://github.com/dyyys0ft/isim-front
 - Producción: Cloudflare Pages (despliegue automático en cada `push` a `main`)
@@ -112,6 +118,9 @@ paciente, use **Subir a la web** / **Eliminar de la web**.
 - AES-256-GCM con clave derivada de la cédula (PBKDF2-SHA256, 200.000 iteraciones).
 - La cédula no se guarda en el paquete cifrado.
 - El enlace es un token aleatorio de 32 bytes; se regenera al subir o eliminar un examen.
+- Cada examen guarda su propio vencimiento (`clinical_exams.web_expira_en`): 30 días desde
+  que se publica. Al vencer, el portal lo marca como **Vencido** y bloquea la descarga.
+- El análisis médico viaja dentro del paquete cifrado y solo se muestra tras validar la cédula.
 - Los archivos se borran automáticamente a los 30 días por la regla de ciclo de vida de R2.
 - El sistema ISIM conserva los originales; la nube solo tiene copias cifradas temporales.
 - Captcha Turnstile verificado en el Worker antes de mostrar el formulario.

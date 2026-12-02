@@ -1,7 +1,10 @@
 (() => {
   const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-  const state = { token: '', storageBase: '', manifest: null, key: null, header: null, examenes: [] };
+  const todos = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const state = {
+    token: '', storageBase: '', manifest: null, key: null, header: null,
+    examenes: [], filtro: '', tipo: '', orden: 'fecha-desc',
+  };
   const app = $('#app');
   const loading = $('#loading');
   const unavailable = $('#unavailable');
@@ -21,7 +24,16 @@
   let captchaPidiendo = false;
   let examenActual = -1;
 
+  const ICONOS = {
+    ver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12S5.7 5.6 12 5.6 21.8 12 21.8 12 18.3 18.4 12 18.4 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    descargar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 20h15"/></svg>',
+    buscar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+    reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.4 15.14L2 22l4.98-1.6A9.9 9.9 0 1 0 12.04 2Zm0 18.02a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-2.96.95.95-2.88-.2-.3a8.12 8.12 0 1 1 6.64 3.54Zm4.45-6.08c-.24-.12-1.44-.71-1.66-.79-.22-.08-.38-.12-.55.12-.16.24-.63.79-.77.95-.14.16-.28.18-.52.06-.24-.12-1.03-.38-1.96-1.21-.72-.65-1.21-1.45-1.35-1.69-.14-.24-.02-.37.1-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.55-1.32-.75-1.81-.2-.47-.4-.41-.55-.42h-.47c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.52.1.46-.07 1.44-.59 1.64-1.16.2-.57.2-1.06.14-1.16-.06-.1-.22-.16-.46-.28Z"/></svg>',
+  };
+
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const normaliza = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const fmtD = (v) => {
     const s = String(v || '').slice(0, 10);
     const p = s.split('-');
@@ -40,7 +52,7 @@
     toastEl.textContent = text;
     toastEl.hidden = false;
     window.clearTimeout(showToast.timer);
-    showToast.timer = window.setTimeout(() => { toastEl.hidden = true; }, 3200);
+    showToast.timer = window.setTimeout(() => { toastEl.hidden = true; }, 3600);
   };
 
   function show(el) {
@@ -164,15 +176,66 @@
     return { key, manifest };
   }
 
+  /* ---------------- Datos de los exámenes ---------------- */
   function descripcionExamen(e) {
-    const candidato = [e.diagnostico, e.texto, e.analisis, e.observaciones].find((x) => x && String(x).trim());
+    const candidato = [e.diagnostico, e.texto, e.observaciones].find((x) => x && String(x).trim());
     return candidato ? String(candidato).trim() : '';
   }
 
+  function analisisExamen(e) {
+    return String(e.analisis || '').trim();
+  }
+
+  function estaVencido(e) {
+    const t = Date.parse(e.disponibleHasta || '');
+    return Number.isFinite(t) && t < Date.now();
+  }
+
+  function numeroWhatsApp(tel) {
+    const digitos = String(tel || '').replace(/\D/g, '');
+    if (!digitos) return '';
+    if (digitos.startsWith('593')) return digitos;
+    if (digitos.startsWith('0')) return '593' + digitos.slice(1);
+    return digitos;
+  }
+
+  function enlaceWhatsApp() {
+    const inst = state.manifest?.institucion || {};
+    const numero = numeroWhatsApp(inst.telefono);
+    if (!numero) return '';
+    const texto = 'Hola, necesito revisar nuevamente un examen médico que ya expiró en el portal en línea.';
+    return 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texto);
+  }
+
+  function avisoVencido(e) {
+    const inst = state.manifest?.institucion || {};
+    const horario = String(inst.horario || '').trim() || 'lunes a viernes en horario de atención';
+    const subido = e.subidoEn ? fmtD(e.subidoEn) : '';
+    const vence = e.disponibleHasta ? fmtD(e.disponibleHasta) : '';
+    const wa = enlaceWhatsApp();
+    return '<div class="aviso-vencido">' +
+      '<b>Este examen venció' + (vence ? ' el ' + esc(vence) : '') + '.</b>' +
+      '<p>El tiempo en línea es de 30 días' + (subido ? ' desde que se subió (el ' + esc(subido) + ')' : '') + '. ' +
+      'Si necesita revisarlo nuevamente, envíe un mensaje por WhatsApp al instituto o acérquese a recepción de ' + esc(horario) + '.</p>' +
+      (wa ? '<a class="btn-accion wa" href="' + wa + '" target="_blank" rel="noopener">' + ICONOS.whatsapp + '<span>Escribir por WhatsApp</span></a>' : '') +
+      '</div>';
+  }
+
+  function textoBuscable(e) {
+    return normaliza([
+      e.titulo, e.tipo_label, e.tipo, e.medico, e.especialidad,
+      e.texto, e.descripcion, e.analisis, e.diagnostico, e.observaciones,
+    ].filter(Boolean).join(' '));
+  }
+
+  /* ---------------- Render de la tabla ---------------- */
   function render(manifest, key) {
     state.manifest = manifest;
     state.key = key;
     state.examenes = Array.isArray(manifest.examenes) ? manifest.examenes : [];
+    state.filtro = '';
+    state.tipo = '';
+    state.orden = 'fecha-desc';
     const inst = manifest.institucion || {};
     const logo = $('#logo');
     if (inst.logo) { logo.src = inst.logo; logo.hidden = false; }
@@ -180,31 +243,111 @@
     const expira = manifest.expiraEn ? fmtFechaHora(manifest.expiraEn) : '';
     $('#resultHeader').innerHTML =
       '<div class="result-head">' +
-        '<div><div class="muted small">Resultados de</div><div class="patient">' + esc(nombre) + '</div>' +
+        '<div><div class="eyebrow">Exámenes médicos en línea</div>' +
+        '<div class="patient">' + esc(nombre) + '</div>' +
         '<div class="muted">' + esc(inst.nombre || 'Instituto de Salud Integral de la Mujer') + '</div></div>' +
-        (expira ? '<span class="badge">Disponible hasta ' + esc(expira) + '</span>' : '') +
+        (expira ? '<span class="badge">' + ICONOS.reloj + 'Enlace válido hasta ' + esc(expira) + '</span>' : '') +
       '</div>';
 
-    $('#examRows').innerHTML = state.examenes.length ? state.examenes.map((e, i) => {
-      const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
-      const desc = descripcionExamen(e);
-      return '<tr>' +
-        '<td><div class="exam-type">' + esc(e.tipo_label || 'Examen') + '</div>' +
-          '<div class="exam-name">' + esc(e.titulo || 'Resultado') + '</div>' +
-          (medico ? '<div class="exam-sub">' + esc(medico) + '</div>' : '') + '</td>' +
-        '<td class="nowrap">' + esc(fmtD(e.fecha)) + '</td>' +
-        '<td class="desc"><span>' + esc(desc || '—') + '</span></td>' +
-        '<td class="acciones"><button type="button" class="btn sm" data-ver="' + i + '">Ver</button>' +
-          '<button type="button" class="btn sm ghost" data-print="' + i + '">Imprimir</button></td>' +
-      '</tr>';
-    }).join('') : '<tr><td colspan="4"><div class="empty">No hay resultados disponibles.</div></td></tr>';
+    pintarTipos();
+    const buscador = $('#examSearch');
+    if (buscador) buscador.value = '';
+    const selector = $('#examSort');
+    if (selector) selector.value = state.orden;
+    pintarTabla();
 
     const pie = [inst.pie_general, 'Este enlace es personal y confidencial.'].filter(Boolean).join(' ');
     $('#footer').textContent = [inst.nombre, inst.direccion, inst.telefono ? 'Tel. ' + inst.telefono : '', pie].filter(Boolean).join('\n');
     show(results);
   }
 
-  /* ---------------- Detalle e impresión ---------------- */
+  function pintarTipos() {
+    const select = $('#examType');
+    if (!select) return;
+    const tipos = [];
+    for (const e of state.examenes) {
+      const clave = String(e.tipo || 'clinico');
+      if (!tipos.some((t) => t.clave === clave)) {
+        tipos.push({ clave, label: e.tipo_label || clave });
+      }
+    }
+    select.innerHTML = '<option value="">Todos los exámenes</option>' +
+      tipos.map((t) => '<option value="' + esc(t.clave) + '">' + esc(t.label) + '</option>').join('');
+    select.value = '';
+  }
+
+  function listaFiltrada() {
+    const q = normaliza(state.filtro);
+    const lista = state.examenes
+      .map((e, i) => ({ e, i }))
+      .filter(({ e }) => {
+        if (state.tipo && String(e.tipo || 'clinico') !== state.tipo) return false;
+        if (q && !textoBuscable(e).includes(q)) return false;
+        return true;
+      });
+    const fecha = (e) => {
+      const t = Date.parse(e.fecha || '');
+      return Number.isFinite(t) ? t : 0;
+    };
+    const nombre = (e) => normaliza(e.titulo || e.tipo_label || '');
+    lista.sort((a, b) => {
+      if (state.orden === 'fecha-asc') return fecha(a.e) - fecha(b.e);
+      if (state.orden === 'nombre-asc') return nombre(a.e).localeCompare(nombre(b.e), 'es');
+      if (state.orden === 'nombre-desc') return nombre(b.e).localeCompare(nombre(a.e), 'es');
+      if (state.orden === 'tipo') return normaliza(a.e.tipo_label).localeCompare(normaliza(b.e.tipo_label), 'es') || fecha(b.e) - fecha(a.e);
+      return fecha(b.e) - fecha(a.e);
+    });
+    return lista;
+  }
+
+  function pintarTabla() {
+    const lista = listaFiltrada();
+    const cuerpo = $('#examRows');
+    if (!cuerpo) return;
+    const contador = $('#examCount');
+    if (contador) {
+      const total = state.examenes.length;
+      contador.textContent = lista.length === total
+        ? total + (total === 1 ? ' examen' : ' exámenes')
+        : lista.length + ' de ' + total + ' exámenes';
+    }
+    if (!lista.length) {
+      cuerpo.innerHTML = '<tr><td colspan="6"><div class="empty">' +
+        (state.examenes.length ? 'Ningún examen coincide con la búsqueda.' : 'No hay resultados disponibles.') +
+        '</div></td></tr>';
+      return;
+    }
+    cuerpo.innerHTML = lista.map(({ e, i }) => {
+      const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
+      const desc = descripcionExamen(e);
+      const analisis = analisisExamen(e);
+      const vencido = estaVencido(e);
+      const hasta = e.disponibleHasta ? fmtD(e.disponibleHasta) : '';
+      const archivos = Array.isArray(e.archivos) ? e.archivos : [];
+      return '<tr class="' + (vencido ? 'fila-vencida' : '') + '">' +
+        '<td><div class="exam-type">' + esc(e.tipo_label || 'Examen') + '</div>' +
+          '<div class="exam-name">' + esc(e.titulo || 'Resultado') + '</div>' +
+          (medico ? '<div class="exam-sub">' + esc(medico) + '</div>' : '') + '</td>' +
+        '<td class="nowrap">' + esc(fmtD(e.fecha)) + '</td>' +
+        '<td class="texto">' + (desc ? '<span>' + esc(desc) + '</span>' : '<span class="muted">—</span>') + '</td>' +
+        '<td class="texto">' + (analisis ? '<span>' + esc(analisis) + '</span>' : '<span class="muted">—</span>') + '</td>' +
+        '<td class="celda-vence">' + (vencido
+          ? '<span class="badge vencido">Vencido</span>' +
+            (e.subidoEn ? '<div class="small muted">Subido el ' + esc(fmtD(e.subidoEn)) + '</div>' : '') +
+            '<div class="small vencido-nota">El tiempo en línea (30 días) expiró. ' +
+            (enlaceWhatsApp() ? '<a href="' + enlaceWhatsApp() + '" target="_blank" rel="noopener">Escríbanos por WhatsApp</a> o ' : '') +
+            'acérquese a recepción.</div>'
+          : (hasta ? '<span class="fecha-limite">' + esc(hasta) + '</span>' : '<span class="muted">—</span>')) + '</td>' +
+        '<td class="acciones">' +
+          '<button type="button" class="btn-accion" data-ver="' + i + '" title="Ver detalle del examen">' + ICONOS.ver + '<span>Ver</span></button>' +
+          (!vencido && archivos.length
+            ? '<button type="button" class="btn-accion" data-descargar="' + i + '" title="Descargar archivos">' + ICONOS.descargar + '<span>Descargar</span></button>'
+            : '') +
+        '</td></tr>';
+    }).join('');
+  }
+
+  /* ---------------- Detalle ---------------- */
   function seccionesExamen(e) {
     const bloques = [];
     if (e.texto) bloques.push('<div class="detalle"><div class="label">Informe</div><p>' + esc(e.texto) + '</p></div>');
@@ -217,12 +360,14 @@
   function archivosHtml(e) {
     const archivos = Array.isArray(e.archivos) ? e.archivos : [];
     if (!archivos.length) return '<p class="muted small">Sin archivos adjuntos.</p>';
+    const vencido = estaVencido(e);
+    if (vencido) return '<p class="muted small">Los archivos de este examen ya no están disponibles en línea.</p>';
     return '<div class="files">' + archivos.map((a) => {
       const esPdf = String(a.mime || '').toLowerCase() === 'application/pdf';
       return '<div class="file"><div class="file-name">' + esc(a.nombre || 'Archivo') + '</div><div class="file-actions">' +
-        '<button type="button" class="btn ' + (esPdf ? 'pdf' : '') + '" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="ver">' + (esPdf ? 'Abrir PDF' : 'Ver') + '</button>' +
-        '<button type="button" class="btn" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="descargar">Descargar</button>' +
-      '</div></div>';
+        '<button type="button" class="btn-accion' + (esPdf ? ' pdf' : '') + '" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="ver">' + ICONOS.ver + '<span>' + (esPdf ? 'Abrir' : 'Ver') + '</span></button>' +
+        '<button type="button" class="btn-accion" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="descargar">' + ICONOS.descargar + '<span>Descargar</span></button>' +
+        '</div></div>';
     }).join('') + '</div>';
   }
 
@@ -232,10 +377,16 @@
     examenActual = indice;
     const inst = state.manifest?.institucion || {};
     const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
+    const vencido = estaVencido(e);
+    const hasta = e.disponibleHasta ? fmtD(e.disponibleHasta) : '';
     $('#modalTitle').textContent = e.titulo || 'Resultado';
     modalBody.innerHTML =
       '<div class="detalle-meta"><span class="badge">' + esc(e.tipo_label || 'Examen') + '</span>' +
-        '<span class="muted small">' + esc(fmtD(e.fecha)) + (medico ? ' · ' + esc(medico) : '') + '</span></div>' +
+        '<span class="muted small">' + esc(fmtD(e.fecha)) + (medico ? ' · ' + esc(medico) : '') + '</span>' +
+        (vencido
+          ? '<span class="badge vencido">Vencido</span>'
+          : (hasta ? '<span class="badge suave">' + ICONOS.reloj + 'Disponible hasta ' + esc(hasta) + '</span>' : '')) + '</div>' +
+      (vencido ? avisoVencido(e) : '') +
       seccionesExamen(e) +
       '<div class="detalle"><div class="label">Archivos</div>' + archivosHtml(e) + '</div>' +
       '<p class="muted small">' + esc(inst.nombre || '') + ' · Documento confidencial</p>';
@@ -251,33 +402,25 @@
     examenActual = -1;
   }
 
-  function imprimirExamen(indice) {
-    const e = state.examenes[indice];
-    if (!e) return;
-    const inst = state.manifest?.institucion || {};
-    const nombre = state.manifest?.paciente?.nombre || 'Paciente';
-    const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
-    $('#printArea').innerHTML =
-      '<div class="print-head"><div class="print-brand">' + esc(inst.nombre || 'ISIM') + '</div>' +
-        '<div class="print-sub">Resultados médicos</div></div>' +
-      '<div class="print-patient"><b>' + esc(nombre) + '</b><span>' + esc(inst.direccion || '') + '</span></div>' +
-      '<h1 class="print-title">' + esc(e.titulo || 'Resultado') + '</h1>' +
-      '<div class="print-meta">' + esc(e.tipo_label || 'Examen') + ' · ' + esc(fmtD(e.fecha)) + (medico ? ' · ' + esc(medico) : '') + '</div>' +
-      seccionesExamen(e).replace(/class="detalle"/g, 'class="print-block"').replace(/class="label"/g, 'class="print-label"') +
-      '<div class="print-foot">' + esc([inst.nombre, inst.direccion, inst.telefono ? 'Tel. ' + inst.telefono : ''].filter(Boolean).join(' · ')) + '</div>';
-    document.body.classList.add('printing');
-    window.print();
-  }
-
-  async function fetchFile(n, mime, nombre) {
+  /* ---------------- Archivos ---------------- */
+  async function descifrarArchivo(n) {
     const res = await fetch(state.storageBase + '/links/' + encodeURIComponent(state.token) + '/f/' + pad4(n) + '.bin', { cache: 'no-store' });
     if (!res.ok) throw new Error('No se pudo descargar el archivo.');
     const cipher = new Uint8Array(await res.arrayBuffer());
     const archivo = findFile(n);
     if (!archivo || !archivo.iv) throw new Error('Archivo no encontrado.');
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(archivo.iv) }, state.key, cipher);
-    const blob = new Blob([plain], { type: mime || 'application/octet-stream' });
-    return { blob, url: URL.createObjectURL(blob), nombre };
+    const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(archivo.iv) }, state.key, cipher);
+    return {
+      datos: plano,
+      mime: archivo.mime || 'application/octet-stream',
+      nombre: archivo.nombre || 'archivo',
+    };
+  }
+
+  async function fetchFile(n, mime, nombre) {
+    const archivo = await descifrarArchivo(n);
+    const blob = new Blob([archivo.datos], { type: mime || archivo.mime });
+    return { blob, url: URL.createObjectURL(blob), nombre: nombre || archivo.nombre };
   }
 
   function findFile(n) {
@@ -288,6 +431,130 @@
     return null;
   }
 
+  function descargarBlob(blob, nombre) {
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombre;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function nombreSeguro(v) {
+    return String(v || 'examen').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'examen';
+  }
+
+  const CRC_TABLA = (() => {
+    const tabla = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      tabla[n] = c >>> 0;
+    }
+    return tabla;
+  })();
+
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLA[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function crearZip(entradas) {
+    const codificador = new TextEncoder();
+    const partes = [];
+    const central = [];
+    let offset = 0;
+    const ahora = new Date();
+    const hora = ((ahora.getHours() << 11) | (ahora.getMinutes() << 5) | Math.floor(ahora.getSeconds() / 2)) & 0xffff;
+    const fecha = (((ahora.getFullYear() - 1980) << 9) | ((ahora.getMonth() + 1) << 5) | ahora.getDate()) & 0xffff;
+
+    for (const entrada of entradas) {
+      const nombre = codificador.encode(entrada.nombre);
+      const datos = new Uint8Array(entrada.datos);
+      const crc = crc32(datos);
+
+      const local = new Uint8Array(30 + nombre.length);
+      const lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, hora, true);
+      lv.setUint16(12, fecha, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, datos.length, true);
+      lv.setUint32(22, datos.length, true);
+      lv.setUint16(26, nombre.length, true);
+      lv.setUint16(28, 0, true);
+      local.set(nombre, 30);
+
+      const cab = new Uint8Array(46 + nombre.length);
+      const cv = new DataView(cab.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, hora, true);
+      cv.setUint16(14, fecha, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, datos.length, true);
+      cv.setUint32(24, datos.length, true);
+      cv.setUint16(28, nombre.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      cab.set(nombre, 46);
+
+      partes.push(local, datos);
+      central.push(cab);
+      offset += local.length + datos.length;
+    }
+
+    const cdSize = central.reduce((total, c) => total + c.length, 0);
+    const fin = new Uint8Array(22);
+    const fv = new DataView(fin.buffer);
+    fv.setUint32(0, 0x06054b50, true);
+    fv.setUint16(8, central.length, true);
+    fv.setUint16(10, central.length, true);
+    fv.setUint32(12, cdSize, true);
+    fv.setUint32(16, offset, true);
+    return new Blob([...partes, ...central, fin], { type: 'application/zip' });
+  }
+
+  async function descargarExamen(indice) {
+    const e = state.examenes[indice];
+    const archivos = Array.isArray(e?.archivos) ? e.archivos : [];
+    if (!e || !archivos.length) return showToast('Este examen no tiene archivos adjuntos.');
+    if (estaVencido(e)) return showToast('Este examen ya no está disponible.');
+    try {
+      if (archivos.length === 1) {
+        const a = archivos[0];
+        const { datos, mime, nombre } = await descifrarArchivo(a.n);
+        descargarBlob(new Blob([datos], { type: mime }), nombre);
+        return;
+      }
+      showToast('Preparando ' + archivos.length + ' archivos…');
+      const entradas = [];
+      for (const a of archivos) {
+        const { datos, nombre } = await descifrarArchivo(a.n);
+        entradas.push({ nombre, datos });
+      }
+      const base = nombreSeguro((e.titulo || 'examen') + '_' + String(e.fecha || '').slice(0, 10));
+      descargarBlob(crearZip(entradas), base + '.zip');
+    } catch (error) {
+      showToast(error.message || 'No se pudieron descargar los archivos.');
+    }
+  }
+
+  /* ---------------- Eventos ---------------- */
   authForm.onsubmit = async (event) => {
     event.preventDefault();
     authError.hidden = true;
@@ -325,8 +592,23 @@
   $('#examRows').addEventListener('click', (event) => {
     const ver = event.target.closest('[data-ver]');
     if (ver) { abrirExamen(Number(ver.dataset.ver)); return; }
-    const imp = event.target.closest('[data-print]');
-    if (imp) imprimirExamen(Number(imp.dataset.print));
+    const descargar = event.target.closest('[data-descargar]');
+    if (descargar) { descargarExamen(Number(descargar.dataset.descargar)); }
+  });
+
+  $('#examSearch').addEventListener('input', (event) => {
+    state.filtro = event.target.value;
+    pintarTabla();
+  });
+
+  $('#examType').addEventListener('change', (event) => {
+    state.tipo = event.target.value;
+    pintarTabla();
+  });
+
+  $('#examSort').addEventListener('change', (event) => {
+    state.orden = event.target.value;
+    pintarTabla();
   });
 
   modalBody.addEventListener('click', async (event) => {
@@ -343,44 +625,39 @@
       if (ventanaPdf) ventanaPdf.document.write('<p style="font-family:Arial,sans-serif;padding:24px;color:#284f8c">Abriendo documento…</p>');
     }
     btn.disabled = true;
-    const original = btn.textContent;
-    btn.textContent = 'Abriendo…';
+    const original = btn.innerHTML;
+    btn.innerHTML = '<span>Abriendo…</span>';
     try {
-      const { url } = await fetchFile(n, mime, nombre);
       if (accion === 'descargar') {
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = nombre;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      } else if (mime.startsWith('image/')) {
-        lightboxImg.src = url;
-        lightbox.hidden = false;
-      } else if (ventanaPdf) {
-        ventanaPdf.location.href = url;
-        window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+        const archivo = await descifrarArchivo(n);
+        descargarBlob(new Blob([archivo.datos], { type: archivo.mime }), archivo.nombre);
       } else {
-        const win = window.open(url, '_blank');
-        if (!win) showToast('Permita las ventanas emergentes para abrir el PDF.');
-        window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+        const { url } = await fetchFile(n, mime, nombre);
+        if (mime.startsWith('image/')) {
+          lightboxImg.src = url;
+          lightbox.hidden = false;
+        } else if (ventanaPdf) {
+          ventanaPdf.location.href = url;
+          window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+        } else {
+          const win = window.open(url, '_blank');
+          if (!win) showToast('Permita las ventanas emergentes para abrir el PDF.');
+          window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+        }
       }
     } catch (error) {
       if (ventanaPdf) ventanaPdf.close();
       showToast(error.message || 'No se pudo abrir el archivo.');
     } finally {
       btn.disabled = false;
-      btn.textContent = original;
+      btn.innerHTML = original;
     }
   });
 
   $('#modalClose').onclick = cerrarModal;
   $('#modalClose2').onclick = cerrarModal;
-  $('#modalPrint').onclick = () => { if (examenActual >= 0) imprimirExamen(examenActual); };
   modalEl.addEventListener('click', (event) => { if (event.target === modalEl) cerrarModal(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !modalEl.hidden) cerrarModal(); });
-  window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 
   $('#lightboxClose').onclick = () => {
     lightbox.hidden = true;
