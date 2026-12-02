@@ -240,13 +240,11 @@
     const logo = $('#logo');
     if (inst.logo) { logo.src = inst.logo; logo.hidden = false; }
     const nombre = manifest.paciente?.nombre || 'Paciente';
-    const expira = manifest.expiraEn ? fmtFechaHora(manifest.expiraEn) : '';
     $('#resultHeader').innerHTML =
       '<div class="result-head">' +
         '<div><div class="eyebrow">Exámenes médicos en línea</div>' +
         '<div class="patient">' + esc(nombre) + '</div>' +
         '<div class="muted">' + esc(inst.nombre || 'Instituto de Salud Integral de la Mujer') + '</div></div>' +
-        (expira ? '<span class="badge">' + ICONOS.reloj + 'Enlace válido hasta ' + esc(expira) + '</span>' : '') +
       '</div>';
 
     pintarTipos();
