@@ -213,9 +213,13 @@
     const subido = e.subidoEn ? fmtD(e.subidoEn) : '';
     const vence = e.disponibleHasta ? fmtD(e.disponibleHasta) : '';
     const wa = enlaceWhatsApp();
+    const motivo = vence
+      ? 'Venció el ' + esc(vence) + ' o su acceso fue revocado.'
+      : 'Su acceso fue revocado.';
     return '<div class="aviso-vencido">' +
-      '<b>Este examen venció' + (vence ? ' el ' + esc(vence) : '') + '.</b>' +
-      '<p>El tiempo en línea es de 30 días' + (subido ? ' desde que se subió (el ' + esc(subido) + ')' : '') + '. ' +
+      '<b>Este examen ya no está disponible.</b>' +
+      '<p>' + motivo + ' El tiempo en línea es de 30 días' +
+      (subido ? ' desde que se subió (el ' + esc(subido) + ')' : '') + '. ' +
       'Si necesita revisarlo nuevamente, envíe un mensaje por WhatsApp al instituto o acérquese a recepción de ' + esc(horario) + '.</p>' +
       (wa ? '<a class="btn-accion wa" href="' + wa + '" target="_blank" rel="noopener">' + ICONOS.whatsapp + '<span>Escribir por WhatsApp</span></a>' : '') +
       '</div>';
@@ -332,7 +336,7 @@
         '<td class="celda-vence">' + (vencido
           ? '<span class="badge vencido">Vencido</span>' +
             (e.subidoEn ? '<div class="small muted">Subido el ' + esc(fmtD(e.subidoEn)) + '</div>' : '') +
-            '<div class="small vencido-nota">El tiempo en línea (30 días) expiró. ' +
+            '<div class="small vencido-nota">El tiempo en línea (30 días) expiró o su acceso fue revocado. ' +
             (enlaceWhatsApp() ? '<a href="' + enlaceWhatsApp() + '" target="_blank" rel="noopener">Escríbanos por WhatsApp</a> o ' : '') +
             'acérquese a recepción.</div>'
           : (hasta ? '<span class="fecha-limite">' + esc(hasta) + '</span>' : '<span class="muted">—</span>')) + '</td>' +
