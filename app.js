@@ -203,7 +203,9 @@
     const inst = state.manifest?.institucion || {};
     const numero = numeroWhatsApp(inst.telefono);
     if (!numero) return '';
-    const texto = 'Hola, necesito revisar nuevamente un examen médico que ya expiró en el portal en línea.';
+    const paciente = state.manifest?.paciente || {};
+    const nombre = paciente.nombre || 'usuario';
+    const texto = 'Hola ISIM, soy ' + nombre + '. Necesito revisar nuevamente mi examen médico que ya expiró en el portal en línea. EXAMEN realizado. Disponible nuevamente. Gracias.';
     return 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texto);
   }
 
