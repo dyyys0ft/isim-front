@@ -12,7 +12,9 @@ base de datos ni sesiones: el paquete se descifra en el navegador con la cédula
 | --- | --- |
 | `index.html` | Pantalla de cédula y resultados |
 | `styles.css` | Diseño tipo ISIM |
-| `app.js` | Descifrado AES-256-GCM y render de exámenes |
+| `app.js` | Descifrado AES-256-GCM, captcha y tabla de exámenes |
+| `config.js` | Configuración pública (Site Key de Turnstile) |
+| `worker.js` | Worker: assets + validación del captcha en `/api/turnstile` |
 | `_headers` | CSP y cabeceras de seguridad |
 | `wrangler.jsonc` | Configuración del Worker (assets y fallback SPA) |
 | `.assetsignore` | Archivos que no se publican |
@@ -42,12 +44,39 @@ La configuración vive en `wrangler.jsonc`:
 }
 ```
 
-`not_found_handling` hace que cualquier ruta (`/v/<token>`) sirva `index.html`.
+`run_worker_first` envía cada petición al Worker, que sirve los archivos y
+responde `/api/turnstile`; `not_found_handling` hace que cualquier ruta
+(`/v/<token>`) reciba `index.html`.
 **No use `_redirects`**: en Workers, `/* /index.html 200` se rechaza como bucle
 infinito.
 
 La URL queda como `https://<worker>.<subdominio>.workers.dev`. Cópiela en ISIM:
 **Ajustes → Enlaces → URL del visor**.
+
+## Captcha (Cloudflare Turnstile)
+
+El visor pide un captcha antes de descifrar los resultados. Son dos llaves:
+
+1. En Cloudflare: **Turnstile → Add widget**. Dominio: `isim-front.isim-examenes.workers.dev`.
+   Copie la **Site Key** (pública) y la **Secret Key** (privada).
+2. Pegue la Site Key en `config.js`:
+
+   ```js
+   window.ISIM_CONFIG = { turnstileSiteKey: "0x4AAAAAAA..." };
+   ```
+
+3. Guarde la Secret Key como variable secreta del Worker (nunca en el repo):
+
+   ```
+   npx wrangler secret put TURNSTILE_SECRET
+   ```
+
+   O en el panel: **Worker isim-front → Settings → Variables and Secrets →
+   Add → Secret** con el nombre `TURNSTILE_SECRET`.
+
+Sin `TURNSTILE_SECRET` el endpoint responde `ok` y el captcha queda desactivado;
+sin Site Key el widget no se muestra. Con ambas llaves la verificación es real y
+ocurre en el servidor (el navegador no puede saltarla).
 
 ## Almacenamiento R2
 
@@ -85,4 +114,5 @@ paciente, use **Subir a la web** / **Eliminar de la web**.
 - El enlace es un token aleatorio de 32 bytes; se regenera al subir o eliminar un examen.
 - Los archivos se borran automáticamente a los 30 días por la regla de ciclo de vida de R2.
 - El sistema ISIM conserva los originales; la nube solo tiene copias cifradas temporales.
+- Captcha Turnstile verificado en el Worker antes de mostrar el formulario.
 - Este repositorio no contiene credenciales ni datos de pacientes.

@@ -1,6 +1,7 @@
 (() => {
-  const $ = (sel) => document.querySelector(sel);
-  const state = { token: '', storageBase: '', manifest: null, key: null, header: null };
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const state = { token: '', storageBase: '', manifest: null, key: null, header: null, examenes: [] };
   const app = $('#app');
   const loading = $('#loading');
   const unavailable = $('#unavailable');
@@ -12,6 +13,13 @@
   const toastEl = $('#toast');
   const lightbox = $('#lightbox');
   const lightboxImg = $('#lightboxImg');
+  const modalEl = $('#examModal');
+  const modalBody = $('#modalBody');
+  const SITE_KEY = (window.ISIM_CONFIG && window.ISIM_CONFIG.turnstileSiteKey) || '';
+  let captchaToken = '';
+  let captchaWidget = null;
+  let captchaPidiendo = false;
+  let examenActual = -1;
 
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtD = (v) => {
@@ -65,6 +73,7 @@
       const intro = $('#authIntro');
       const name = paramsName();
       if (name) intro.textContent = 'Ingrese la cédula de ' + name + ' dos veces para confirmar su identidad.';
+      iniciarCaptcha();
       $('#doc1').focus();
     } catch {
       show(unavailable);
@@ -76,10 +85,62 @@
     return n ? decodeURIComponent(n) : '';
   }
 
+  /* ---------------- Captcha (Cloudflare Turnstile) ---------------- */
+  function iniciarCaptcha() {
+    if (!SITE_KEY) return;
+    if (window.turnstile) return montarCaptcha();
+    if (captchaPidiendo) return;
+    captchaPidiendo = true;
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => { captchaPidiendo = false; montarCaptcha(); };
+    script.onerror = () => {
+      captchaPidiendo = false;
+      const box = $('#captcha');
+      if (box) box.innerHTML = '<p class="captcha-error">No se pudo cargar el captcha. Revise su conexión e intente de nuevo.</p>';
+    };
+    document.head.appendChild(script);
+  }
+
+  function montarCaptcha() {
+    const box = $('#captcha');
+    if (!box || !window.turnstile || !SITE_KEY || captchaWidget !== null) return;
+    captchaWidget = window.turnstile.render(box, {
+      sitekey: SITE_KEY,
+      theme: 'light',
+      language: 'es',
+      callback: (token) => { captchaToken = token; },
+      'expired-callback': () => { captchaToken = ''; },
+      'error-callback': () => { captchaToken = ''; },
+    });
+  }
+
+  function reiniciarCaptcha() {
+    captchaToken = '';
+    if (window.turnstile && captchaWidget !== null) {
+      try { window.turnstile.reset(captchaWidget); } catch { /* ignorar */ }
+    }
+  }
+
+  async function verificarCaptcha() {
+    if (!SITE_KEY) return true;
+    if (!captchaToken) throw new Error('Complete la verificación del captcha.');
+    const res = await fetch('/api/turnstile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: captchaToken }),
+    });
+    let data = {};
+    try { data = await res.json(); } catch { /* respuesta no JSON */ }
+    if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo validar el captcha. Intente de nuevo.');
+    return true;
+  }
+
   async function deriveKey(documento) {
     const material = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(normalizeDoc(documento)),
+      'raw', new TextEncoder().encode(normalizeDoc(documento)),
       'PBKDF2',
       false,
       ['deriveKey']
@@ -103,14 +164,15 @@
     return { key, manifest };
   }
 
-  function logoHtml(inst) {
-    if (inst.logo) return '<img id="logo" alt="ISIM" src="' + inst.logo + '">';
-    return '';
+  function descripcionExamen(e) {
+    const candidato = [e.diagnostico, e.texto, e.analisis, e.observaciones].find((x) => x && String(x).trim());
+    return candidato ? String(candidato).trim() : '';
   }
 
   function render(manifest, key) {
     state.manifest = manifest;
     state.key = key;
+    state.examenes = Array.isArray(manifest.examenes) ? manifest.examenes : [];
     const inst = manifest.institucion || {};
     const logo = $('#logo');
     if (inst.logo) { logo.src = inst.logo; logo.hidden = false; }
@@ -122,36 +184,92 @@
         '<div class="muted">' + esc(inst.nombre || 'Instituto de Salud Integral de la Mujer') + '</div></div>' +
         (expira ? '<span class="badge">Disponible hasta ' + esc(expira) + '</span>' : '') +
       '</div>';
-    const examenes = Array.isArray(manifest.examenes) ? manifest.examenes : [];
-    $('#examList').innerHTML = examenes.length ? examenes.map((e, i) => {
-      const archivos = Array.isArray(e.archivos) ? e.archivos : [];
-      return '<article class="exam">' +
-        '<div class="exam-head"><div><div class="exam-type">' + esc(e.tipo_label || 'Examen') + '</div>' +
-          '<div class="exam-title">' + esc(e.titulo || 'Resultado') + '</div>' +
-          '<div class="exam-meta">' + esc(fmtD(e.fecha)) +
-            (e.medico ? ' · ' + esc(e.medico) : '') +
-            (e.especialidad ? ' · ' + esc(e.especialidad) : '') +
-          '</div></div></div>' +
-        '<div class="exam-body">' +
-          (e.texto ? '<div class="label">Informe</div><p>' + esc(e.texto) + '</p>' : '') +
-          (e.analisis ? '<div class="label">Análisis médico</div><p>' + esc(e.analisis) + '</p>' : '') +
-          (e.diagnostico ? '<div class="label">Diagnóstico</div><p>' + esc(e.diagnostico) + '</p>' : '') +
-          (e.observaciones ? '<div class="label">Observaciones</div><p>' + esc(e.observaciones) + '</p>' : '') +
-          (archivos.length ? '<div class="label">Archivos</div><div class="files">' + archivos.map((a) => {
-            const esPdf = String(a.mime || '').toLowerCase() === 'application/pdf';
-            return '<div class="file"><div class="file-name">' + esc(a.nombre || 'Archivo') + '</div><div class="file-actions">' +
-              '<button class="btn ' + (esPdf ? 'pdf' : '') + '" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="ver">' + (esPdf ? 'Abrir PDF' : 'Ver') + '</button>' +
-              '<button class="btn" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="descargar">Descargar</button>' +
-            '</div></div>';
-          }).join('') + '</div>' : '') +
-        '</div></article>';
-    }).join('') : '<div class="card center"><p class="muted">No hay resultados disponibles.</p></div>';
+
+    $('#examRows').innerHTML = state.examenes.length ? state.examenes.map((e, i) => {
+      const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
+      const desc = descripcionExamen(e);
+      return '<tr>' +
+        '<td><div class="exam-type">' + esc(e.tipo_label || 'Examen') + '</div>' +
+          '<div class="exam-name">' + esc(e.titulo || 'Resultado') + '</div>' +
+          (medico ? '<div class="exam-sub">' + esc(medico) + '</div>' : '') + '</td>' +
+        '<td class="nowrap">' + esc(fmtD(e.fecha)) + '</td>' +
+        '<td class="desc"><span>' + esc(desc || '—') + '</span></td>' +
+        '<td class="acciones"><button type="button" class="btn sm" data-ver="' + i + '">Ver</button>' +
+          '<button type="button" class="btn sm ghost" data-print="' + i + '">Imprimir</button></td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="4"><div class="empty">No hay resultados disponibles.</div></td></tr>';
+
     const pie = [inst.pie_general, 'Este enlace es personal y confidencial.'].filter(Boolean).join(' ');
     $('#footer').textContent = [inst.nombre, inst.direccion, inst.telefono ? 'Tel. ' + inst.telefono : '', pie].filter(Boolean).join('\n');
     show(results);
   }
 
-  async function fetchFile(n, mime, accion, nombre) {
+  /* ---------------- Detalle e impresión ---------------- */
+  function seccionesExamen(e) {
+    const bloques = [];
+    if (e.texto) bloques.push('<div class="detalle"><div class="label">Informe</div><p>' + esc(e.texto) + '</p></div>');
+    if (e.analisis) bloques.push('<div class="detalle"><div class="label">Análisis médico</div><p>' + esc(e.analisis) + '</p></div>');
+    if (e.diagnostico) bloques.push('<div class="detalle"><div class="label">Diagnóstico</div><p>' + esc(e.diagnostico) + '</p></div>');
+    if (e.observaciones) bloques.push('<div class="detalle"><div class="label">Observaciones</div><p>' + esc(e.observaciones) + '</p></div>');
+    return bloques.join('');
+  }
+
+  function archivosHtml(e) {
+    const archivos = Array.isArray(e.archivos) ? e.archivos : [];
+    if (!archivos.length) return '<p class="muted small">Sin archivos adjuntos.</p>';
+    return '<div class="files">' + archivos.map((a) => {
+      const esPdf = String(a.mime || '').toLowerCase() === 'application/pdf';
+      return '<div class="file"><div class="file-name">' + esc(a.nombre || 'Archivo') + '</div><div class="file-actions">' +
+        '<button type="button" class="btn ' + (esPdf ? 'pdf' : '') + '" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="ver">' + (esPdf ? 'Abrir PDF' : 'Ver') + '</button>' +
+        '<button type="button" class="btn" data-file="' + a.n + '" data-mime="' + esc(a.mime || '') + '" data-name="' + esc(a.nombre || 'archivo') + '" data-accion="descargar">Descargar</button>' +
+      '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function abrirExamen(indice) {
+    const e = state.examenes[indice];
+    if (!e) return;
+    examenActual = indice;
+    const inst = state.manifest?.institucion || {};
+    const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
+    $('#modalTitle').textContent = e.titulo || 'Resultado';
+    modalBody.innerHTML =
+      '<div class="detalle-meta"><span class="badge">' + esc(e.tipo_label || 'Examen') + '</span>' +
+        '<span class="muted small">' + esc(fmtD(e.fecha)) + (medico ? ' · ' + esc(medico) : '') + '</span></div>' +
+      seccionesExamen(e) +
+      '<div class="detalle"><div class="label">Archivos</div>' + archivosHtml(e) + '</div>' +
+      '<p class="muted small">' + esc(inst.nombre || '') + ' · Documento confidencial</p>';
+    modalEl.hidden = false;
+    document.body.classList.add('modal-open');
+    $('#modalClose').focus();
+  }
+
+  function cerrarModal() {
+    modalEl.hidden = true;
+    document.body.classList.remove('modal-open');
+    modalBody.innerHTML = '';
+    examenActual = -1;
+  }
+
+  function imprimirExamen(indice) {
+    const e = state.examenes[indice];
+    if (!e) return;
+    const inst = state.manifest?.institucion || {};
+    const nombre = state.manifest?.paciente?.nombre || 'Paciente';
+    const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
+    $('#printArea').innerHTML =
+      '<div class="print-head"><div class="print-brand">' + esc(inst.nombre || 'ISIM') + '</div>' +
+        '<div class="print-sub">Resultados médicos</div></div>' +
+      '<div class="print-patient"><b>' + esc(nombre) + '</b><span>' + esc(inst.direccion || '') + '</span></div>' +
+      '<h1 class="print-title">' + esc(e.titulo || 'Resultado') + '</h1>' +
+      '<div class="print-meta">' + esc(e.tipo_label || 'Examen') + ' · ' + esc(fmtD(e.fecha)) + (medico ? ' · ' + esc(medico) : '') + '</div>' +
+      seccionesExamen(e).replace(/class="detalle"/g, 'class="print-block"').replace(/class="label"/g, 'class="print-label"') +
+      '<div class="print-foot">' + esc([inst.nombre, inst.direccion, inst.telefono ? 'Tel. ' + inst.telefono : ''].filter(Boolean).join(' · ')) + '</div>';
+    document.body.classList.add('printing');
+    window.print();
+  }
+
+  async function fetchFile(n, mime, nombre) {
     const res = await fetch(state.storageBase + '/links/' + encodeURIComponent(state.token) + '/f/' + pad4(n) + '.bin', { cache: 'no-store' });
     if (!res.ok) throw new Error('No se pudo descargar el archivo.');
     const cipher = new Uint8Array(await res.arrayBuffer());
@@ -188,19 +306,30 @@
     authBtn.disabled = true;
     authBtn.textContent = 'Verificando…';
     try {
+      await verificarCaptcha();
       const { key, manifest } = await decryptManifest(doc1);
       render(manifest, key);
     } catch (error) {
+      reiniciarCaptcha();
       authError.textContent = error.message === 'expirado'
         ? 'El enlace venció. Solicite uno nuevo en el centro médico.'
-        : 'Cédula incorrecta o enlace inválido. Verifique e intente de nuevo.';
+        : /captcha/i.test(error.message || '')
+          ? error.message
+          : 'Cédula incorrecta o enlace inválido. Verifique e intente de nuevo.';
       authError.hidden = false;
       authBtn.disabled = false;
       authBtn.textContent = 'Ver mis resultados';
     }
   };
 
-  results.addEventListener('click', async (event) => {
+  $('#examRows').addEventListener('click', (event) => {
+    const ver = event.target.closest('[data-ver]');
+    if (ver) { abrirExamen(Number(ver.dataset.ver)); return; }
+    const imp = event.target.closest('[data-print]');
+    if (imp) imprimirExamen(Number(imp.dataset.print));
+  });
+
+  modalBody.addEventListener('click', async (event) => {
     const btn = event.target.closest('[data-file]');
     if (!btn) return;
     const n = Number(btn.dataset.file);
@@ -211,15 +340,13 @@
     let ventanaPdf = null;
     if (accion === 'ver' && esPdf) {
       ventanaPdf = window.open('', '_blank');
-      if (ventanaPdf) {
-        ventanaPdf.document.write('<p style="font-family:Arial,sans-serif;padding:24px;color:#284f8c">Abriendo documento…</p>');
-      }
+      if (ventanaPdf) ventanaPdf.document.write('<p style="font-family:Arial,sans-serif;padding:24px;color:#284f8c">Abriendo documento…</p>');
     }
     btn.disabled = true;
     const original = btn.textContent;
     btn.textContent = 'Abriendo…';
     try {
-      const { url } = await fetchFile(n, mime, accion, nombre);
+      const { url } = await fetchFile(n, mime, nombre);
       if (accion === 'descargar') {
         const a = document.createElement('a');
         a.href = url;
@@ -247,6 +374,13 @@
       btn.textContent = original;
     }
   });
+
+  $('#modalClose').onclick = cerrarModal;
+  $('#modalClose2').onclick = cerrarModal;
+  $('#modalPrint').onclick = () => { if (examenActual >= 0) imprimirExamen(examenActual); };
+  modalEl.addEventListener('click', (event) => { if (event.target === modalEl) cerrarModal(); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !modalEl.hidden) cerrarModal(); });
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 
   $('#lightboxClose').onclick = () => {
     lightbox.hidden = true;

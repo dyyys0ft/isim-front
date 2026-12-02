@@ -62,3 +62,65 @@ h2{font-size:18px;color:var(--navy);margin:0}
   .card{padding:20px}
   .result-head{padding:18px}
 }
+
+/* ---------------- Tabla de exámenes ---------------- */
+.table-card{padding:0;overflow-x:auto}
+.exams-table{width:100%;border-collapse:collapse;min-width:640px}
+.exams-table th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:600;padding:14px 16px;background:#fafbfd;border-bottom:1px solid var(--line)}
+.exams-table td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.exams-table tr:last-child td{border-bottom:0}
+.exam-name{font-size:15px;font-weight:600;color:var(--navy);margin-top:2px}
+.exam-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.exams-table .desc{color:#3a4252;font-size:14px;max-width:340px}
+.exams-table .desc span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.exams-table .nowrap{white-space:nowrap}
+.acciones-col{width:150px}
+.exams-table .acciones{white-space:nowrap}
+.btn.sm{padding:8px 12px;font-size:12px;border-radius:8px;background:#eef2f9;color:var(--navy)}
+.btn.sm:hover{background:#e3eaf6}
+.btn.ghost{background:#eef2f9;color:var(--navy)}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+
+/* ---------------- Captcha ---------------- */
+.captcha{display:flex;justify-content:center}
+.captcha-error{color:var(--red);font-size:12px;text-align:center;margin:0}
+
+/* ---------------- Modal de detalle ---------------- */
+body.modal-open{overflow:hidden}
+.modal{position:fixed;inset:0;background:rgba(10,18,32,.6);display:grid;place-items:center;padding:18px;z-index:70}
+.modal-box{background:var(--white);border-radius:16px;width:min(760px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(10,18,32,.3)}
+.modal-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.modal-head h2{margin:0;font-size:18px;color:var(--navy);flex:1}
+.modal-close{border:0;background:#eef2f9;color:var(--navy);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:15px;flex:none}
+.modal-body{padding:18px 20px;overflow:auto}
+.modal-body .detalle{margin-bottom:14px}
+.modal-body .detalle p{margin:0;white-space:pre-wrap}
+.detalle-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:#fbfcff}
+.modal-foot .btn{padding:10px 16px;background:#eef2f9;color:var(--navy)}
+.modal-foot .btn.primary{background:var(--navy);color:#fff}
+
+/* ---------------- Impresión ---------------- */
+.print-area{display:none}
+@media print{
+  @page{margin:16mm}
+  body{background:#fff}
+  body.printing .shell,body.printing .lightbox,body.printing .modal,body.printing .toast{display:none!important}
+  body.printing .print-area{display:block!important}
+  .print-head{border-bottom:2px solid var(--navy);padding-bottom:8px;margin-bottom:14px}
+  .print-brand{font-size:16px;font-weight:700;color:var(--navy)}
+  .print-sub{font-size:12px;color:var(--muted)}
+  .print-patient{font-size:13px;margin-bottom:12px}
+  .print-patient span{display:block;color:var(--muted);font-size:12px}
+  .print-title{font-size:19px;margin:0 0 2px;color:var(--navy)}
+  .print-meta{font-size:12px;color:var(--muted);margin-bottom:14px}
+  .print-block{margin-bottom:10px}
+  .print-label{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .print-block p{margin:2px 0 0;white-space:pre-wrap;font-size:13px}
+  .print-foot{margin-top:24px;border-top:1px solid var(--line);padding-top:8px;font-size:11px;color:var(--muted)}
+}
+@media(max-width:600px){
+  .exams-table th,.exams-table td{padding:12px}
+  .modal{padding:0}
+  .modal-box{max-height:100vh;border-radius:0;height:100%}
+}

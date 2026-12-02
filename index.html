@@ -42,6 +42,7 @@
           <span>Confirmar cédula</span>
           <input id="doc2" name="doc2" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Repita la cédula o documento" required>
         </label>
+        <div id="captcha" class="captcha" aria-live="polite"></div>
         <div id="authError" class="error" role="alert" hidden></div>
         <button class="btn primary" id="authBtn" type="submit">Ver mis resultados</button>
       </form>
@@ -49,16 +50,38 @@
     </section>
     <section id="results" hidden>
       <div id="resultHeader"></div>
-      <div id="examList" class="timeline"></div>
+      <div class="card table-card">
+        <table class="exams-table">
+          <thead>
+            <tr><th>Examen</th><th>Fecha</th><th>Descripción</th><th class="acciones-col">Acciones</th></tr>
+          </thead>
+          <tbody id="examRows"></tbody>
+        </table>
+      </div>
       <footer id="footer" class="footer"></footer>
     </section>
   </main>
 </div>
+<div id="examModal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="modal-close" id="modalClose" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot">
+      <button class="btn" id="modalPrint" type="button">Imprimir</button>
+      <button class="btn primary" id="modalClose2" type="button">Cerrar</button>
+    </div>
+  </div>
+</div>
+<div id="printArea" class="print-area" aria-hidden="true"></div>
 <div id="lightbox" class="lightbox" hidden>
   <button id="lightboxClose" class="lightbox-close" aria-label="Cerrar">✕</button>
   <img id="lightboxImg" alt="Resultado">
 </div>
 <div id="toast" class="toast" hidden></div>
+<script src="/config.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
