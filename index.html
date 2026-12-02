@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#284f8c">
+<title>Resultados · ISIM</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <img id="logo" alt="ISIM" hidden>
+      <div>
+        <div class="brand-name">ISIM</div>
+        <div class="brand-sub">Resultados en línea</div>
+      </div>
+    </div>
+    <div class="secure">🔒 Enlace confidencial</div>
+  </header>
+  <main id="app" class="app">
+    <section id="loading" class="card center">
+      <div class="spinner"></div>
+      <p class="muted">Verificando enlace…</p>
+    </section>
+    <section id="unavailable" class="card center" hidden>
+      <div class="icon">⏳</div>
+      <h1>Enlace no disponible</h1>
+      <p class="muted">El enlace venció, fue desactivado o no existe. Solicite un nuevo enlace en el centro médico.</p>
+    </section>
+    <section id="auth" class="card auth" hidden>
+      <div class="icon">🔐</div>
+      <h1>Resultados médicos</h1>
+      <p class="muted" id="authIntro">Ingrese su número de cédula dos veces para confirmar su identidad.</p>
+      <form id="authForm" autocomplete="off">
+        <label class="field">
+          <span>Cédula</span>
+          <input id="doc1" name="doc1" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Número de cédula o documento" required>
+        </label>
+        <label class="field">
+          <span>Confirmar cédula</span>
+          <input id="doc2" name="doc2" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Repita la cédula o documento" required>
+        </label>
+        <div id="authError" class="error" role="alert" hidden></div>
+        <button class="btn primary" id="authBtn" type="submit">Ver mis resultados</button>
+      </form>
+      <p class="hint">Por seguridad, la información está cifrada y solo se muestra si ambas cédulas coinciden.</p>
+    </section>
+    <section id="results" hidden>
+      <div id="resultHeader"></div>
+      <div id="examList" class="timeline"></div>
+      <footer id="footer" class="footer"></footer>
+    </section>
+  </main>
+</div>
+<div id="lightbox" class="lightbox" hidden>
+  <button id="lightboxClose" class="lightbox-close" aria-label="Cerrar">✕</button>
+  <img id="lightboxImg" alt="Resultado">
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
