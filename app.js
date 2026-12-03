@@ -571,7 +571,6 @@
         : '<div class="card empty">La vista de esta receta no está disponible. Descargue el PDF.</div>') +
       '<div class="receta-preview-acciones">' +
         (archivo ? '<button type="button" class="btn-accion" data-file="' + archivo.n + '" data-mime="' + esc(archivo.mime || 'application/pdf') + '" data-name="' + esc(archivo.nombre || 'receta.pdf') + '" data-accion="descargar">' + ICONOS.descargar + '<span>Descargar PDF</span></button>' : '') +
-        (receta.html ? '<button type="button" class="btn-accion" data-receta-pestana="' + indice + '">' + ICONOS.ver + '<span>Abrir en pestaña</span></button>' : '') +
       '</div>';
     const frame = $('#recetaFrame', modalBody);
     if (frame) {
@@ -579,15 +578,6 @@
       frame.srcdoc = htmlRecetaParaIframe(receta.html);
       ajustarRecetaFrame(frame);
     }
-    const pestana = $('[data-receta-pestana]', modalBody);
-    if (pestana) pestana.onclick = () => {
-      const limpio = htmlRecetaSinScripts(receta.html);
-      const ajuste = '<style>html,body{margin:0;padding:0;background:#fff}.pg{min-height:148mm}</style>';
-      const html = limpio.replace(/<head>/i, '<head><base href="' + esc(location.origin) + '/">' + ajuste);
-      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-      window.open(url, '_blank', 'noopener');
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    };
     modalEl.hidden = false;
     document.body.classList.add('modal-open');
     $('#modalClose').focus();
