@@ -356,14 +356,16 @@
       contenedor.innerHTML = '<div class="card empty">No hay recetas disponibles.</div>';
       return;
     }
-    contenedor.innerHTML = state.recetas.map((receta) => {
+    contenedor.innerHTML = state.recetas.map((receta, index) => {
       const numero = String(receta.numero || '').padStart(5, '0');
       const medico = [receta.medico, receta.especialidad].filter(Boolean).join(' · ');
       const archivo = receta.archivo;
-      const acciones = archivo
-        ? '<button type="button" class="btn-accion pdf" data-file="' + archivo.n + '" data-mime="' + esc(archivo.mime || 'application/pdf') + '" data-name="' + esc(archivo.nombre || 'receta.pdf') + '" data-accion="ver">' + ICONOS.ver + '<span>Abrir</span></button>' +
-          '<button type="button" class="btn-accion" data-file="' + archivo.n + '" data-mime="' + esc(archivo.mime || 'application/pdf') + '" data-name="' + esc(archivo.nombre || 'receta.pdf') + '" data-accion="descargar">' + ICONOS.descargar + '<span>Descargar</span></button>'
-        : '<span class="muted small">El PDF de esta receta no está disponible.</span>';
+      const acciones = (receta.html
+          ? '<button type="button" class="btn-accion pdf" data-receta="' + index + '" title="Ver la receta con el mismo diseño del sistema ISIM">' + ICONOS.ver + '<span>Abrir</span></button>'
+          : '') +
+        (archivo
+          ? '<button type="button" class="btn-accion" data-file="' + archivo.n + '" data-mime="' + esc(archivo.mime || 'application/pdf') + '" data-name="' + esc(archivo.nombre || 'receta.pdf') + '" data-accion="descargar">' + ICONOS.descargar + '<span>Descargar</span></button>'
+          : (receta.html ? '' : '<span class="muted small">El PDF de esta receta no está disponible.</span>'));
       return '<article class="receta-card">' +
         '<div class="receta-head">' +
           '<div><div class="exam-type">Receta médica</div><h3>N.º ' + esc(numero) + '</h3></div>' +
@@ -507,6 +509,85 @@
       seccionesExamen(e) +
       '<div class="detalle"><div class="label">Archivos</div>' + archivosHtml(e) + '</div>' +
       '<p class="muted small">' + esc(inst.nombre || '') + ' · Documento confidencial</p>';
+    modalEl.hidden = false;
+    document.body.classList.add('modal-open');
+    $('#modalClose').focus();
+  }
+
+  // El HTML de la receta incluye su propio script de ajuste para el PDF. En
+  // el portal la política de seguridad no permite scripts incrustados, así que
+  // se retiran y el ajuste se hace desde aquí, sobre el mismo documento.
+  function htmlRecetaSinScripts(html) {
+    return String(html || '').replace(/<script[\s\S]*?<\/script>/gi, '');
+  }
+
+  function htmlRecetaParaIframe(html) {
+    const limpio = htmlRecetaSinScripts(html);
+    const ajuste = '<style>html,body{margin:0;padding:0;overflow:hidden;background:#fff}</style>';
+    return /<\/body>/i.test(limpio) ? limpio.replace(/<\/body>/i, ajuste + '</body>') : limpio + ajuste;
+  }
+
+  function ajustarRecetaFrame(frame) {
+    let doc;
+    try { doc = frame.contentDocument; } catch { return; }
+    if (!doc || !doc.body) return;
+    const W = 210 * 96 / 25.4;
+    const H = 148 * 96 / 25.4;
+    const ajustar = () => {
+      try {
+        const z = Math.min((doc.documentElement.clientWidth || 1) / W, (doc.documentElement.clientHeight || 1) / H) || 1;
+        doc.documentElement.style.width = '100%';
+        doc.documentElement.style.height = '100%';
+        doc.documentElement.style.overflow = 'hidden';
+        doc.body.style.margin = '0';
+        doc.body.style.width = W + 'px';
+        doc.body.style.height = H + 'px';
+        doc.body.style.zoom = String(z);
+        doc.querySelectorAll('.pg').forEach((pg) => {
+          pg.style.minHeight = H + 'px';
+          pg.style.zoom = '';
+        });
+      } catch { /* documento aún no listo */ }
+    };
+    ajustar();
+    if (frame.__recetaAjustar !== ajustar) {
+      frame.__recetaAjustar = ajustar;
+      try { new ResizeObserver(ajustar).observe(frame); } catch { /* sin observer */ }
+    }
+  }
+
+  function abrirReceta(indice) {
+    const receta = state.recetas[indice];
+    if (!receta) return;
+    const numero = String(receta.numero || '').padStart(5, '0');
+    const archivo = receta.archivo;
+    const medico = [receta.medico, receta.especialidad].filter(Boolean).join(' · ');
+    $('#modalTitle').textContent = 'Receta N.º ' + numero;
+    modalBody.innerHTML =
+      '<div class="detalle-meta"><span class="badge">Receta médica</span>' +
+        '<span class="muted small">' + esc(fmtD(receta.fecha)) + (medico ? ' · ' + esc(medico) : '') + '</span></div>' +
+      (receta.html
+        ? '<div class="receta-preview"><iframe id="recetaFrame" class="receta-frame" title="Receta N.º ' + esc(numero) + '"></iframe></div>'
+        : '<div class="card empty">La vista de esta receta no está disponible. Descargue el PDF.</div>') +
+      '<div class="receta-preview-acciones">' +
+        (archivo ? '<button type="button" class="btn-accion" data-file="' + archivo.n + '" data-mime="' + esc(archivo.mime || 'application/pdf') + '" data-name="' + esc(archivo.nombre || 'receta.pdf') + '" data-accion="descargar">' + ICONOS.descargar + '<span>Descargar PDF</span></button>' : '') +
+        (receta.html ? '<button type="button" class="btn-accion" data-receta-pestana="' + indice + '">' + ICONOS.ver + '<span>Abrir en pestaña</span></button>' : '') +
+      '</div>';
+    const frame = $('#recetaFrame', modalBody);
+    if (frame) {
+      frame.addEventListener('load', () => ajustarRecetaFrame(frame));
+      frame.srcdoc = htmlRecetaParaIframe(receta.html);
+      ajustarRecetaFrame(frame);
+    }
+    const pestana = $('[data-receta-pestana]', modalBody);
+    if (pestana) pestana.onclick = () => {
+      const limpio = htmlRecetaSinScripts(receta.html);
+      const ajuste = '<style>html,body{margin:0;padding:0;background:#fff}.pg{min-height:148mm}</style>';
+      const html = limpio.replace(/<head>/i, '<head><base href="' + esc(location.origin) + '/">' + ajuste);
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    };
     modalEl.hidden = false;
     document.body.classList.add('modal-open');
     $('#modalClose').focus();
@@ -750,6 +831,11 @@
   });
 
   async function manejarArchivoClick(event) {
+    const recetaBtn = event.target.closest('[data-receta]');
+    if (recetaBtn) {
+      abrirReceta(Number(recetaBtn.dataset.receta));
+      return;
+    }
     const btn = event.target.closest('[data-file]');
     if (!btn) return;
     const n = Number(btn.dataset.file);
