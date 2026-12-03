@@ -55,36 +55,52 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 21.5 20h-19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>
         <p>Este enlace es personal y su uso es responsabilidad de quien lo recibe: no debe reenviarse ni compartirse con terceros, porque contiene información médica confidencial. Al firmar su consentimiento de atención usted autorizó la publicación de sus exámenes en línea. Si no está de acuerdo, acérquese a recepción para solicitar la revocatoria del manejo y uso de sus datos; tenga en cuenta que el ISIM necesita un registro clínico para el análisis y diagnóstico correcto de su condición, por lo que sin sus datos no podrá ofrecerle ningún servicio.</p>
       </div>
-      <div class="toolbar" role="search">
-        <label class="search">
-          <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
-          <input id="examSearch" type="search" placeholder="Buscar por examen, tipo, médico o texto…" aria-label="Buscar exámenes">
-        </label>
-        <select id="examType" aria-label="Filtrar por tipo de examen"></select>
-        <select id="examSort" aria-label="Ordenar exámenes">
-          <option value="fecha-desc">Más recientes</option>
-          <option value="fecha-asc">Más antiguos</option>
-          <option value="nombre-asc">Nombre (A–Z)</option>
-          <option value="nombre-desc">Nombre (Z–A)</option>
-          <option value="tipo">Tipo de examen</option>
-        </select>
-        <span id="examCount" class="contador" aria-live="polite"></span>
+      <nav class="tabs" role="tablist" aria-label="Documentos en línea">
+        <button type="button" class="tab on" data-tab="examenes" role="tab" aria-selected="true">
+          EXÁMENES <span class="tab-count" id="tabExamCount">0</span>
+        </button>
+        <button type="button" class="tab" data-tab="recetas" role="tab" aria-selected="false">
+          RECETAS <span class="tab-count" id="tabRecetaCount">0</span>
+        </button>
+      </nav>
+
+      <div id="panelExamenes" class="tab-panel">
+        <div class="toolbar" role="search">
+          <label class="search">
+            <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+            <input id="examSearch" type="search" placeholder="Buscar por examen, tipo, médico o texto…" aria-label="Buscar exámenes">
+          </label>
+          <select id="examType" aria-label="Filtrar por tipo de examen"></select>
+          <select id="examSort" aria-label="Ordenar exámenes">
+            <option value="fecha-desc">Más recientes</option>
+            <option value="fecha-asc">Más antiguos</option>
+            <option value="nombre-asc">Nombre (A–Z)</option>
+            <option value="nombre-desc">Nombre (Z–A)</option>
+            <option value="tipo">Tipo de examen</option>
+          </select>
+          <span id="examCount" class="contador" aria-live="polite"></span>
+        </div>
+        <div class="card table-card">
+          <table class="exams-table">
+            <thead>
+              <tr>
+                <th>Examen</th>
+                <th>Fecha</th>
+                <th>Descripción</th>
+                <th>Análisis médico</th>
+                <th>Disponible hasta</th>
+                <th class="acciones-col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="examRows"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="card table-card">
-        <table class="exams-table">
-          <thead>
-            <tr>
-              <th>Examen</th>
-              <th>Fecha</th>
-              <th>Descripción</th>
-              <th>Análisis médico</th>
-              <th>Disponible hasta</th>
-              <th class="acciones-col">Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="examRows"></tbody>
-        </table>
+
+      <div id="panelRecetas" class="tab-panel" hidden>
+        <div id="recetasList" class="recetas-list"></div>
       </div>
+
       <footer id="footer" class="footer"></footer>
     </section>
   </main>

@@ -2,8 +2,8 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const todos = (sel, root = document) => [...root.querySelectorAll(sel)];
   const state = {
-    token: '', storageBase: '', manifest: null, key: null, header: null,
-    examenes: [], filtro: '', tipo: '', orden: 'fecha-desc',
+    token: '', storageBase: '', prefix: '', manifest: null, key: null, header: null,
+    examenes: [], recetas: [], filtro: '', tipo: '', orden: 'fecha-desc', tab: 'examenes',
   };
   const app = $('#app');
   const loading = $('#loading');
@@ -19,6 +19,7 @@
   const modalEl = $('#examModal');
   const modalBody = $('#modalBody');
   const SITE_KEY = (window.ISIM_CONFIG && window.ISIM_CONFIG.turnstileSiteKey) || '';
+  const R2_BASE = String((window.ISIM_CONFIG && window.ISIM_CONFIG.r2Base) || '').replace(/\/+$/, '');
   let captchaToken = '';
   let captchaWidget = null;
   let captchaPidiendo = false;
@@ -66,21 +67,55 @@
     state.storageBase = String(params.get('s') || '').replace(/\/+$/, '');
   }
 
+  function leerHeader(buffer) {
+    if (buffer.length < 39 || new TextDecoder().decode(buffer.slice(0, 5)) !== 'ISIM1') return null;
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    return {
+      iteraciones: view.getUint32(6),
+      salt: buffer.slice(10, 26),
+      iv: buffer.slice(26, 38),
+      ciphertext: buffer.slice(38),
+    };
+  }
+
+  async function cargarManifestDesde(token, storageBase) {
+    if (!token) return false;
+    const base = String(storageBase || R2_BASE).replace(/\/+$/, '');
+    if (!base) return false;
+    const prefix = 'links/' + token;
+    const res = await fetch(base + '/' + prefix + '/manifest.bin', { cache: 'no-store' });
+    if (!res.ok) return false;
+    const buffer = new Uint8Array(await res.arrayBuffer());
+    const header = leerHeader(buffer);
+    if (!header) return false;
+    state.token = token;
+    state.storageBase = base;
+    state.prefix = prefix;
+    state.header = header;
+    return true;
+  }
+
+  async function sha256Hex(texto) {
+    const datos = new TextEncoder().encode(texto);
+    const hash = await crypto.subtle.digest('SHA-256', datos);
+    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function iniciarPorCedula(cedula) {
+    if (!R2_BASE) return false;
+    const hash = await sha256Hex(normalizeDoc(cedula));
+    const res = await fetch(R2_BASE + '/portal/' + hash + '/index.json', { cache: 'no-store' });
+    if (!res.ok) return false;
+    let indice = null;
+    try { indice = await res.json(); } catch { return false; }
+    if (!indice || !indice.token) return false;
+    return cargarManifestDesde(String(indice.token), indice.storageBase || R2_BASE);
+  }
+
   async function loadManifest() {
     parseToken();
-    if (!state.token || !state.storageBase) return show(unavailable);
     try {
-      const res = await fetch(state.storageBase + '/links/' + encodeURIComponent(state.token) + '/manifest.bin', { cache: 'no-store' });
-      if (!res.ok) return show(unavailable);
-      const buffer = new Uint8Array(await res.arrayBuffer());
-      if (buffer.length < 39 || new TextDecoder().decode(buffer.slice(0, 5)) !== 'ISIM1') return show(unavailable);
-      const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-      state.header = {
-        iteraciones: view.getUint32(6),
-        salt: buffer.slice(10, 26),
-        iv: buffer.slice(26, 38),
-        ciphertext: buffer.slice(38),
-      };
+      if (!(await cargarManifestDesde(state.token, state.storageBase))) return show(auth);
       show(auth);
       const intro = $('#authIntro');
       const name = paramsName();
@@ -88,7 +123,7 @@
       iniciarCaptcha();
       $('#doc1').focus();
     } catch {
-      show(unavailable);
+      show(auth);
     }
   }
 
@@ -239,6 +274,7 @@
     state.manifest = manifest;
     state.key = key;
     state.examenes = Array.isArray(manifest.examenes) ? manifest.examenes : [];
+    state.recetas = Array.isArray(manifest.recetas) ? manifest.recetas : [];
     state.filtro = '';
     state.tipo = '';
     state.orden = 'fecha-desc';
@@ -248,7 +284,7 @@
     const nombre = manifest.paciente?.nombre || 'Paciente';
     $('#resultHeader').innerHTML =
       '<div class="result-head">' +
-        '<div><div class="eyebrow">Exámenes médicos en línea</div>' +
+        '<div><div class="eyebrow">Exámenes y recetas médicas en línea</div>' +
         '<div class="patient">' + esc(nombre) + '</div>' +
         '<div class="muted">' + esc(inst.nombre || 'Instituto de Salud Integral de la Mujer') + '</div></div>' +
       '</div>';
@@ -259,10 +295,87 @@
     const selector = $('#examSort');
     if (selector) selector.value = state.orden;
     pintarTabla();
+    pintarRecetas();
+    actualizarTabs();
+    setTab(state.examenes.length || !state.recetas.length ? 'examenes' : 'recetas');
 
     const pie = [inst.pie_general, 'Este enlace es personal y confidencial.'].filter(Boolean).join(' ');
     $('#footer').textContent = [inst.nombre, inst.direccion, inst.telefono ? 'Tel. ' + inst.telefono : '', pie].filter(Boolean).join('\n');
     show(results);
+  }
+
+  function renderVacio() {
+    const institucion = { nombre: 'Instituto de Salud Integral de la Mujer' };
+    state.manifest = { institucion, paciente: { nombre: 'Paciente' }, examenes: [], recetas: [] };
+    state.key = null;
+    state.examenes = [];
+    state.recetas = [];
+    state.filtro = '';
+    state.tipo = '';
+    state.orden = 'fecha-desc';
+    $('#resultHeader').innerHTML =
+      '<div class="result-head">' +
+        '<div><div class="eyebrow">Exámenes y recetas médicas en línea</div>' +
+        '<div class="patient">Paciente</div>' +
+        '<div class="muted">' + esc(institucion.nombre) + '</div></div>' +
+      '<div class="aviso-vacio">No hay exámenes ni recetas publicados para esta cédula en este momento. ' +
+      'Si usted tiene documentos en el centro médico, solicite que sean publicados; también puede acercarse a recepción.</div>';
+    pintarTipos();
+    pintarTabla();
+    pintarRecetas();
+    actualizarTabs();
+    setTab('examenes');
+    $('#footer').textContent = institucion.nombre + '\nDocumento confidencial';
+    show(results);
+  }
+
+  function actualizarTabs() {
+    const examenes = $('#tabExamCount');
+    if (examenes) examenes.textContent = String(state.examenes.length);
+    const recetas = $('#tabRecetaCount');
+    if (recetas) recetas.textContent = String(state.recetas.length);
+  }
+
+  function setTab(nombre) {
+    state.tab = nombre === 'recetas' ? 'recetas' : 'examenes';
+    todos('[data-tab]').forEach((boton) => {
+      const activo = boton.dataset.tab === state.tab;
+      boton.classList.toggle('on', activo);
+      boton.setAttribute('aria-selected', activo ? 'true' : 'false');
+    });
+    const panelExamenes = $('#panelExamenes');
+    if (panelExamenes) panelExamenes.hidden = state.tab !== 'examenes';
+    const panelRecetas = $('#panelRecetas');
+    if (panelRecetas) panelRecetas.hidden = state.tab !== 'recetas';
+  }
+
+  function pintarRecetas() {
+    const contenedor = $('#recetasList');
+    if (!contenedor) return;
+    if (!state.recetas.length) {
+      contenedor.innerHTML = '<div class="card empty">No hay recetas disponibles.</div>';
+      return;
+    }
+    contenedor.innerHTML = state.recetas.map((receta) => {
+      const numero = String(receta.numero || '').padStart(5, '0');
+      const medico = [receta.medico, receta.especialidad].filter(Boolean).join(' · ');
+      const archivo = receta.archivo;
+      const acciones = archivo
+        ? '<button type="button" class="btn-accion pdf" data-file="' + archivo.n + '" data-mime="' + esc(archivo.mime || 'application/pdf') + '" data-name="' + esc(archivo.nombre || 'receta.pdf') + '" data-accion="ver">' + ICONOS.ver + '<span>Abrir</span></button>' +
+          '<button type="button" class="btn-accion" data-file="' + archivo.n + '" data-mime="' + esc(archivo.mime || 'application/pdf') + '" data-name="' + esc(archivo.nombre || 'receta.pdf') + '" data-accion="descargar">' + ICONOS.descargar + '<span>Descargar</span></button>'
+        : '<span class="muted small">El PDF de esta receta no está disponible.</span>';
+      return '<article class="receta-card">' +
+        '<div class="receta-head">' +
+          '<div><div class="exam-type">Receta médica</div><h3>N.º ' + esc(numero) + '</h3></div>' +
+          '<span class="badge suave">' + esc(fmtD(receta.fecha)) + '</span>' +
+        '</div>' +
+        (medico ? '<div class="exam-sub">' + esc(medico) + '</div>' : '') +
+        (receta.registro ? '<div class="small muted">Registro: ' + esc(receta.registro) + '</div>' : '') +
+        (receta.diagnostico ? '<div class="receta-sec"><div class="label">Diagnóstico</div><p>' + esc(receta.diagnostico) + '</p></div>' : '') +
+        (receta.recomendaciones ? '<div class="receta-sec"><div class="label">Recomendaciones</div><p>' + esc(receta.recomendaciones) + '</p></div>' : '') +
+        '<div class="receta-acciones">' + acciones + '</div>' +
+        '</article>';
+    }).join('');
   }
 
   function pintarTipos() {
@@ -408,7 +521,8 @@
 
   /* ---------------- Archivos ---------------- */
   async function descifrarArchivo(n) {
-    const res = await fetch(state.storageBase + '/links/' + encodeURIComponent(state.token) + '/f/' + pad4(n) + '.bin', { cache: 'no-store' });
+    const prefijo = state.prefix || ('links/' + state.token);
+    const res = await fetch(state.storageBase + '/' + prefijo + '/f/' + pad4(n) + '.bin', { cache: 'no-store' });
     if (!res.ok) throw new Error('No se pudo descargar el archivo.');
     const cipher = new Uint8Array(await res.arrayBuffer());
     const archivo = findFile(n);
@@ -431,6 +545,9 @@
     for (const ex of state.manifest?.examenes || []) {
       const f = (ex.archivos || []).find((a) => Number(a.n) === Number(n));
       if (f) return f;
+    }
+    for (const receta of state.manifest?.recetas || []) {
+      if (receta.archivo && Number(receta.archivo.n) === Number(n)) return receta.archivo;
     }
     return null;
   }
@@ -579,20 +696,21 @@
     try {
       await verificarCaptcha();
       let key, manifest;
-      if (state.token && state.storageBase) {
-        // Ya hay token en la URL (enlace compartido)
+      if (state.token && state.storageBase && state.header) {
+        // Enlace compartido con token en la URL.
         ({ key, manifest } = await decryptManifest(doc1));
       } else {
-        // No hay token → pedir al backend un manifiesto por cédula
-        const res = await fetch('/api/examenes/web', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-ISIM': '1' },
-          body: JSON.stringify({ cedula: doc1 })
-        });
-        const data = await res.json();
-        if (!data || !data.link) throw new Error('sin_link');
-        state.token = data.link.token;
-        state.storageBase = data.link.storageBase || '';
+        // El portal siempre entra por cédula: busca el índice público del
+        // paciente en R2. Si no existe o no hay documentos, la cédula sigue
+        // siendo válida y se muestra la vista vacía.
+        const encontrado = await iniciarPorCedula(doc1);
+        if (!encontrado) {
+          renderVacio();
+          reiniciarCaptcha();
+          authBtn.disabled = false;
+          authBtn.textContent = 'Ver mis resultados';
+          return;
+        }
         ({ key, manifest } = await decryptManifest(doc1));
       }
       render(manifest, key);
@@ -631,7 +749,7 @@
     pintarTabla();
   });
 
-  modalBody.addEventListener('click', async (event) => {
+  async function manejarArchivoClick(event) {
     const btn = event.target.closest('[data-file]');
     if (!btn) return;
     const n = Number(btn.dataset.file);
@@ -672,6 +790,13 @@
       btn.disabled = false;
       btn.innerHTML = original;
     }
+  }
+
+  modalBody.addEventListener('click', manejarArchivoClick);
+  $('#recetasList').addEventListener('click', manejarArchivoClick);
+
+  todos('[data-tab]').forEach((boton) => {
+    boton.addEventListener('click', () => setTab(boton.dataset.tab));
   });
 
   $('#modalClose').onclick = cerrarModal;
@@ -687,12 +812,17 @@
     if (event.target === lightbox) $('#lightboxClose').click();
   };
 
-  // Este portal es para todos los pacientes: al cargar siempre mostramos el formulario de cédula.
-  // Si más tarde alguien comparte un enlace con token, puede ingresarlo y veremos el manifest.
+  // Este portal es para todos los pacientes: al cargar siempre mostramos el
+  // formulario de cédula. Si la URL trae un token compartido, se precarga su
+  // manifiesto; el paciente igualmente confirma su identidad con la cédula.
+  parseToken();
   show(auth);
   const intro = $('#authIntro');
   const name = paramsName();
   if (name) intro.textContent = 'Ingrese la cédula de ' + name + ' dos veces para confirmar su identidad.';
+  if (state.token && state.storageBase) {
+    cargarManifestDesde(state.token, state.storageBase).catch(() => {});
+  }
   iniciarCaptcha();
   $('#doc1').focus();
 })();

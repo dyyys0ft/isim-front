@@ -134,6 +134,25 @@ body.modal-open{overflow:hidden}
 .lightbox-close{position:absolute;top:16px;right:18px;font-size:22px;background:#fff;border:0;border-radius:50%;width:42px;height:42px;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;z-index:90;max-width:90vw;text-align:center}
 
+/* ---------------- Pestañas EXÁMENES / RECETAS ---------------- */
+.tabs{display:flex;gap:6px;background:#e9eef7;border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
+.tab{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;color:#4a5878;border-radius:9px;padding:11px 14px;font:inherit;font-size:13px;font-weight:700;letter-spacing:.05em;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.tab:hover{color:var(--navy)}
+.tab.on{background:var(--white);color:var(--navy);box-shadow:0 1px 4px rgba(28,44,80,.12)}
+.tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#dde6f4;color:#4a5878;font-size:11px}
+.tab.on .tab-count{background:var(--green-soft);color:#2f7479}
+.tab-panel[hidden]{display:none!important}
+.aviso-vacio{border:1px solid #d8e2f0;background:#f7faff;border-radius:12px;padding:16px 18px;margin-bottom:14px;font-size:13px;color:#465573}
+
+/* ---------------- Recetas ---------------- */
+.recetas-list{display:grid;gap:12px}
+.receta-card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.receta-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.receta-head h3{margin:2px 0 0;font-size:17px;color:var(--navy)}
+.receta-sec{margin-top:12px}
+.receta-sec p{margin:0;font-size:13px;color:#3d4659;white-space:pre-wrap}
+.receta-acciones{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+
 @media(max-width:760px){
   .top{padding:12px 14px}
   .brand-sub{font-size:11px}
@@ -143,6 +162,10 @@ body.modal-open{overflow:hidden}
   .result-head{padding:18px}
   .contador{margin-left:0;width:100%}
   .exams-table th,.exams-table td{padding:12px}
+  .tabs{position:sticky;top:0;z-index:5}
+  .tab{padding:10px 8px;font-size:12px;gap:6px}
+  .tab-count{min-width:20px;height:20px}
+  .receta-card{padding:16px}
   .modal{padding:0}
   .modal-box{max-height:100vh;border-radius:0;height:100%}
 }
