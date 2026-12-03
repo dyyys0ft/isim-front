@@ -111,7 +111,9 @@ Vaya a **Ajustes → Enlaces** y complete:
 - Tamaño máximo: 200 MB
 
 Guarde y pulse **Probar conexión**. Luego, en la pestaña **Exámenes** de una
-paciente, use **Subir a la web** / **Eliminar de la web**.
+paciente, use **Compartir** para generar el enlace del portal (publica los
+exámenes y las recetas vigentes). El botón **Eliminar de la Web** se habilita
+solo cuando existe un enlace activo generado con **Compartir**.
 
 ## Seguridad
 
