@@ -10,6 +10,7 @@
   const unavailable = $('#unavailable');
   const auth = $('#auth');
   const results = $('#results');
+  const logoutBtn = $('#portalLogout');
   const authForm = $('#authForm');
   const authError = $('#authError');
   const authBtn = $('#authBtn');
@@ -58,6 +59,39 @@
 
   function show(el) {
     [loading, unavailable, auth, results].forEach((x) => { x.hidden = x !== el; });
+    if (logoutBtn) logoutBtn.hidden = el !== results;
+  }
+
+  function cerrarSesionPortal() {
+    state.manifest = null;
+    state.key = null;
+    state.examenes = [];
+    state.recetas = [];
+    state.filtro = '';
+    state.tipo = '';
+    state.orden = 'fecha-desc';
+    state.tab = 'examenes';
+    cerrarModal();
+    lightbox.hidden = true;
+    lightboxImg.src = '';
+    authForm.reset();
+    authError.hidden = true;
+    authBtn.disabled = false;
+    authBtn.textContent = 'Ver mis resultados';
+    ['#resultHeader', '#examRows', '#recetasList', '#footer'].forEach((selector) => {
+      const el = $(selector);
+      if (el) el.innerHTML = '';
+    });
+    const buscador = $('#examSearch');
+    if (buscador) buscador.value = '';
+    const tipos = $('#examType');
+    if (tipos) tipos.innerHTML = '';
+    const orden = $('#examSort');
+    if (orden) orden.value = 'fecha-desc';
+    show(auth);
+    reiniciarCaptcha();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => $('#doc1')?.focus(), 80);
   }
 
   function parseToken() {
@@ -879,6 +913,8 @@
   $('#modalClose2').onclick = cerrarModal;
   modalEl.addEventListener('click', (event) => { if (event.target === modalEl) cerrarModal(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !modalEl.hidden) cerrarModal(); });
+
+  $('#portalLogout').onclick = cerrarSesionPortal;
 
   $('#lightboxClose').onclick = () => {
     lightbox.hidden = true;

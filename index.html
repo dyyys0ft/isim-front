@@ -18,7 +18,10 @@
         <div class="brand-sub">Sistema de visualización de exámenes médicos en línea</div>
       </div>
     </div>
-    <div class="secure">🔒 Enlace confidencial</div>
+    <div class="top-actions">
+      <div class="secure">🔒 Enlace confidencial</div>
+      <button class="btn portal-logout" id="portalLogout" type="button" hidden>Salir</button>
+    </div>
   </header>
   <main id="app" class="app">
     <section id="loading" class="card center">
@@ -56,7 +59,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 21.5 20h-19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>
         <p>Este enlace es personal y su uso es responsabilidad de quien lo recibe: no debe reenviarse ni compartirse con terceros, porque contiene información médica confidencial. Al firmar su consentimiento de atención usted autorizó la publicación de sus exámenes en línea. Si no está de acuerdo, acérquese a recepción para solicitar la revocatoria del manejo y uso de sus datos; tenga en cuenta que el ISIM necesita un registro clínico para el análisis y diagnóstico correcto de su condición, por lo que sin sus datos no podrá ofrecerle ningún servicio.</p>
       </div>
-      <nav class="tabs" role="tablist" aria-label="Documentos en línea">
+      <nav class="tabs" role="tablist" aria-label="Documentos compartidos">
         <button type="button" class="tab on" data-tab="examenes" role="tab" aria-selected="true">
           EXÁMENES <span class="tab-count" id="tabExamCount">0</span>
         </button>
