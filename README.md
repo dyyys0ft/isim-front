@@ -5,7 +5,7 @@ datos ni sesiones: el paquete se descifra en el navegador con la cédula.
 
 El logo institucional (`logo.png`) aparece en el inicio de sesión y en la revisión.
 Cada examen muestra su **análisis médico** y su propia fecha de **disponible hasta**.
-La tabla incluye búsqueda, filtro por tipo y ordenamiento (fecha, nombre, tipo).
+Los exámenes se muestran en tarjetas adaptables, con búsqueda, filtro por tipo y ordenamiento (fecha, nombre, tipo).
 Los botones **Ver** y **Descargar** usan iconos; si el examen tiene varios archivos,
 **Descargar** genera un único ZIP en el navegador (los archivos se descifran en memoria).
 
@@ -18,7 +18,7 @@ Los botones **Ver** y **Descargar** usan iconos; si el examen tiene varios archi
 | --- | --- |
 | `index.html` | Pantalla de cédula y resultados |
 | `styles.css` | Diseño tipo ISIM |
-| `app.js` | Descifrado AES-256-GCM, captcha y tabla de exámenes |
+| `app.js` | Descifrado AES-256-GCM, captcha y tarjetas de exámenes |
 | `config.js` | Configuración pública (Site Key de Turnstile) |
 | `worker.js` | Worker: assets + validación del captcha en `/api/turnstile` |
 | `_headers` | CSP y cabeceras de seguridad |

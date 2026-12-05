@@ -156,6 +156,20 @@ body.modal-open{overflow:hidden}
 .receta-frame{display:block;width:100%;aspect-ratio:210/148;border:0;border-radius:8px;background:#fff;box-shadow:0 2px 10px rgba(10,18,32,.12)}
 .receta-preview-acciones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
 
+/* ---------------- Exámenes como tarjetas ---------------- */
+.exams-list{display:grid;gap:12px}
+.exam-card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 30px rgba(30,58,138,.06)}
+.exam-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.exam-card-title{min-width:0;flex:1}
+.exam-card-title h3{margin:2px 0 0;font-size:17px;line-height:1.35;color:var(--navy);overflow-wrap:anywhere}
+.exam-card-sec .label{margin-bottom:4px}
+.exam-card-sec p{margin:0;font-size:13.5px;line-height:1.6;color:#3d4659;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.exam-card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+.exam-card-estado{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.exam-card-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.exam-card--vencida{background:#fcfcfd;color:#98a0ae}
+.exam-card--vencida .exam-type,.exam-card--vencida h3{color:#98a0ae}
+
 @media(max-width:760px){
   .top{padding:12px 14px}
   .brand-sub{font-size:11px}
@@ -169,6 +183,7 @@ body.modal-open{overflow:hidden}
   .tab{padding:10px 8px;font-size:12px;gap:6px}
   .tab-count{min-width:20px;height:20px}
   .receta-card{padding:16px}
+  .exam-card{padding:16px}
   .modal{padding:0}
   .modal-box{max-height:100vh;border-radius:0;height:100%}
 }
@@ -280,7 +295,7 @@ h1{font-size:30px;letter-spacing:-.03em;line-height:1.15;background:linear-gradi
 .modal-head{background:linear-gradient(180deg,#f8fbff,#fff)}
 .modal-close:hover{background:#dbeafe;color:#1e40af}
 .footer{border-top:1px solid rgba(219,228,240,.8);color:#64748b}
-.card,.result-head,.receta-card,.auth{animation:portalIn .45s cubic-bezier(.2,.7,.2,1) both}
+.card,.result-head,.receta-card,.exam-card,.auth{animation:portalIn .45s cubic-bezier(.2,.7,.2,1) both}
 @keyframes portalIn{from{opacity:0;transform:translateY(10px) scale(.995)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(max-width:760px){

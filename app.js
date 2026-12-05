@@ -255,6 +255,13 @@
     return String(e.analisis || '').trim();
   }
 
+  function etiquetaTipoExamen(e) {
+    const tipo = String(e?.tipo || '').trim();
+    if (tipo === 'imagen') return 'Imagen / documento';
+    if (tipo === 'clinico') return 'Examen clínico';
+    return String(e?.tipo_label || tipo || 'Examen');
+  }
+
   function estaVencido(e) {
     const t = Date.parse(e.disponibleHasta || '');
     return Number.isFinite(t) && t < Date.now();
@@ -396,7 +403,7 @@
     for (const e of state.examenes) {
       const clave = String(e.tipo || 'clinico');
       if (!tipos.some((t) => t.clave === clave)) {
-        tipos.push({ clave, label: e.tipo_label || clave });
+        tipos.push({ clave, label: etiquetaTipoExamen(e) });
       }
     }
     select.innerHTML = '<option value="">Todos los exámenes</option>' +
@@ -417,12 +424,12 @@
       const t = Date.parse(e.fecha || '');
       return Number.isFinite(t) ? t : 0;
     };
-    const nombre = (e) => normaliza(e.titulo || e.tipo_label || '');
+    const nombre = (e) => normaliza(e.titulo || etiquetaTipoExamen(e));
     lista.sort((a, b) => {
       if (state.orden === 'fecha-asc') return fecha(a.e) - fecha(b.e);
       if (state.orden === 'nombre-asc') return nombre(a.e).localeCompare(nombre(b.e), 'es');
       if (state.orden === 'nombre-desc') return nombre(b.e).localeCompare(nombre(a.e), 'es');
-      if (state.orden === 'tipo') return normaliza(a.e.tipo_label).localeCompare(normaliza(b.e.tipo_label), 'es') || fecha(b.e) - fecha(a.e);
+      if (state.orden === 'tipo') return normaliza(etiquetaTipoExamen(a.e)).localeCompare(normaliza(etiquetaTipoExamen(b.e)), 'es') || fecha(b.e) - fecha(a.e);
       return fecha(b.e) - fecha(a.e);
     });
     return lista;
@@ -430,8 +437,8 @@
 
   function pintarTabla() {
     const lista = listaFiltrada();
-    const cuerpo = $('#examRows');
-    if (!cuerpo) return;
+    const contenedor = $('#examRows');
+    if (!contenedor) return;
     const contador = $('#examCount');
     if (contador) {
       const total = state.examenes.length;
@@ -440,38 +447,44 @@
         : lista.length + ' de ' + total + ' exámenes';
     }
     if (!lista.length) {
-      cuerpo.innerHTML = '<tr><td colspan="6"><div class="empty">' +
+      contenedor.innerHTML = '<div class="card empty">' +
         (state.examenes.length ? 'Ningún examen coincide con la búsqueda.' : 'No hay resultados disponibles.') +
-        '</div></td></tr>';
+        '</div>';
       return;
     }
-    cuerpo.innerHTML = lista.map(({ e, i }) => {
+    contenedor.innerHTML = lista.map(({ e, i }) => {
       const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
       const desc = descripcionExamen(e);
       const analisis = analisisExamen(e);
       const vencido = estaVencido(e);
       const hasta = e.disponibleHasta ? fmtD(e.disponibleHasta) : '';
       const archivos = Array.isArray(e.archivos) ? e.archivos : [];
-      return '<tr class="' + (vencido ? 'fila-vencida' : '') + '">' +
-        '<td><div class="exam-type">' + esc(e.tipo_label || 'Examen') + '</div>' +
-          '<div class="exam-name">' + esc(e.titulo || 'Resultado') + '</div>' +
-          (medico ? '<div class="exam-sub">' + esc(medico) + '</div>' : '') + '</td>' +
-        '<td class="nowrap">' + esc(fmtD(e.fecha)) + '</td>' +
-        '<td class="texto">' + (desc ? '<span>' + esc(desc) + '</span>' : '<span class="muted">—</span>') + '</td>' +
-        '<td class="texto">' + (analisis ? '<span>' + esc(analisis) + '</span>' : '<span class="muted">—</span>') + '</td>' +
-        '<td class="celda-vence">' + (vencido
-          ? '<span class="badge vencido">Vencido</span>' +
-            (e.subidoEn ? '<div class="small muted">Subido el ' + esc(fmtD(e.subidoEn)) + '</div>' : '') +
-            '<div class="small vencido-nota">El tiempo en línea (30 días) expiró o su acceso fue revocado. ' +
-            (enlaceWhatsApp() ? '<a href="' + enlaceWhatsApp() + '" target="_blank" rel="noopener">Escríbanos por WhatsApp</a> o ' : '') +
-            'acérquese a recepción.</div>'
-          : (hasta ? '<span class="fecha-limite">' + esc(hasta) + '</span>' : '<span class="muted">—</span>')) + '</td>' +
-        '<td class="acciones">' +
-          '<button type="button" class="btn-accion" data-ver="' + i + '" title="Ver detalle del examen">' + ICONOS.ver + '<span>Ver</span></button>' +
-          (!vencido && archivos.length
-            ? '<button type="button" class="btn-accion" data-descargar="' + i + '" title="Descargar archivos">' + ICONOS.descargar + '<span>Descargar</span></button>'
-            : '') +
-        '</td></tr>';
+      const fecha = e.fecha ? fmtD(e.fecha) : 'Fecha no registrada';
+      const subido = e.subidoEn ? fmtD(e.subidoEn) : '';
+      return '<article class="exam-card' + (vencido ? ' exam-card--vencida' : '') + '">' +
+        '<div class="exam-card-head">' +
+          '<div class="exam-card-title">' +
+            '<div class="exam-type">' + esc(etiquetaTipoExamen(e)) + '</div>' +
+            '<h3>' + esc(e.titulo || 'Resultado') + '</h3>' +
+            (medico ? '<div class="exam-sub">' + esc(medico) + '</div>' : '') +
+          '</div>' +
+          '<span class="badge suave">' + esc(fecha) + '</span>' +
+        '</div>' +
+        (desc ? '<div class="exam-card-sec"><div class="label">Descripción</div><p>' + esc(desc) + '</p></div>' : '') +
+        (analisis ? '<div class="exam-card-sec"><div class="label">Análisis médico</div><p>' + esc(analisis) + '</p></div>' : '') +
+        '<div class="exam-card-foot">' +
+          '<div class="exam-card-estado">' + (vencido
+            ? '<span class="badge vencido">Vencido</span>' +
+              (subido ? '<span class="small muted">Subido el ' + esc(subido) + '</span>' : '')
+            : (hasta ? '<span class="badge suave">' + ICONOS.reloj + 'Disponible hasta ' + esc(hasta) + '</span>' : '<span class="muted small">Sin fecha de vencimiento</span>')) + '</div>' +
+          '<div class="exam-card-actions">' +
+            '<button type="button" class="btn-accion" data-ver="' + i + '" title="Ver detalle del examen">' + ICONOS.ver + '<span>Ver</span></button>' +
+            (!vencido && archivos.length
+              ? '<button type="button" class="btn-accion" data-descargar="' + i + '" title="Descargar archivos">' + ICONOS.descargar + '<span>Descargar</span></button>'
+              : '') +
+          '</div>' +
+        '</div>' +
+      '</article>';
     }).join('');
   }
 
@@ -509,8 +522,8 @@
     const hasta = e.disponibleHasta ? fmtD(e.disponibleHasta) : '';
     $('#modalTitle').textContent = e.titulo || 'Resultado';
     modalBody.innerHTML =
-      '<div class="detalle-meta"><span class="badge">' + esc(e.tipo_label || 'Examen') + '</span>' +
-        '<span class="muted small">' + esc(fmtD(e.fecha)) + (medico ? ' · ' + esc(medico) : '') + '</span>' +
+      '<div class="detalle-meta"><span class="badge">' + esc(etiquetaTipoExamen(e)) + '</span>' +
+        '<span class="muted small">' + esc(e.fecha ? fmtD(e.fecha) : 'Fecha no registrada') + (medico ? ' · ' + esc(medico) : '') + '</span>' +
         (vencido
           ? '<span class="badge vencido">Vencido</span>'
           : (hasta ? '<span class="badge suave">' + ICONOS.reloj + 'Disponible hasta ' + esc(hasta) + '</span>' : '')) + '</div>' +
