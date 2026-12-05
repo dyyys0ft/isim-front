@@ -338,31 +338,6 @@
     show(results);
   }
 
-  function renderVacio() {
-    const institucion = { nombre: 'Instituto de Salud Integral de la Mujer' };
-    state.manifest = { institucion, paciente: { nombre: 'Paciente' }, examenes: [], recetas: [] };
-    state.key = null;
-    state.examenes = [];
-    state.recetas = [];
-    state.filtro = '';
-    state.tipo = '';
-    state.orden = 'fecha-desc';
-    $('#resultHeader').innerHTML =
-      '<div class="result-head">' +
-        '<div><div class="eyebrow">Exámenes y recetas médicas en línea</div>' +
-        '<div class="patient">Paciente</div>' +
-        '<div class="muted">' + esc(institucion.nombre) + '</div></div>' +
-      '<div class="aviso-vacio">No hay exámenes ni recetas publicados para esta cédula en este momento. ' +
-      'Si usted tiene documentos en el centro médico, solicite que sean publicados; también puede acercarse a recepción.</div>';
-    pintarTipos();
-    pintarTabla();
-    pintarRecetas();
-    actualizarTabs();
-    setTab('examenes');
-    $('#footer').textContent = institucion.nombre + '\nDocumento confidencial';
-    show(results);
-  }
-
   function actualizarTabs() {
     const examenes = $('#tabExamCount');
     if (examenes) examenes.textContent = String(state.examenes.length);
@@ -810,7 +785,8 @@
         // siendo válida y se muestra la vista vacía.
         const encontrado = await iniciarPorCedula(doc1);
         if (!encontrado) {
-          renderVacio();
+          authError.textContent = 'No se encontraron resultados disponibles o falta el consentimiento de datos firmado. Acuda a recepción del centro médico.';
+          authError.hidden = false;
           reiniciarCaptcha();
           authBtn.disabled = false;
           authBtn.textContent = 'Ver mis resultados';
