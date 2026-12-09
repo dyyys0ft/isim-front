@@ -859,7 +859,7 @@
     let ventanaPdf = null;
     if (accion === 'ver' && esPdf) {
       ventanaPdf = window.open('', '_blank');
-      if (ventanaPdf) ventanaPdf.document.write('<p style="font-family:Arial,sans-serif;padding:24px;color:#284f8c">Abriendo documento…</p>');
+      if (ventanaPdf) ventanaPdf.document.write('<p style="font-family:Arial,sans-serif;padding:24px;color:#214788">Abriendo documento…</p>');
     }
     btn.disabled = true;
     const original = btn.innerHTML;
