@@ -3,40 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1e3a8a">
-<meta name="description" content="ISIM · Sistema de visualización de exámenes médicos en línea">
-<title>ISIM · Sistema de visualización de exámenes médicos en línea</title>
+<meta name="theme-color" content="#0e3a3f">
+<meta name="description" content="ISIM · Consulte sus exámenes y recetas médicas en línea">
+<title>Portal de resultados · ISIM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <div class="shell">
   <header class="top">
     <div class="brand">
-      <img id="logo" src="/logo.png" alt="ISIM">
-      <div>
-        <div class="brand-name">ISIM</div>
-        <div class="brand-sub">Sistema de visualización de exámenes médicos en línea</div>
+      <img id="logo" src="/logo.png" alt="Instituto de Salud Integral de la Mujer">
+      <div class="brand-copy">
+        <div class="brand-name">Portal de resultados</div>
+        <div class="brand-sub">Instituto de Salud Integral de la Mujer</div>
       </div>
     </div>
     <div class="top-actions">
-      <div class="secure">🔒 Enlace confidencial</div>
-      <button class="btn portal-logout" id="portalLogout" type="button" hidden>Salir</button>
+      <div class="secure">Enlace confidencial</div>
+      <button class="portal-logout" id="portalLogout" type="button" hidden>Salir</button>
     </div>
   </header>
   <main id="app" class="app">
     <section id="loading" class="card center">
-      <div class="spinner"></div>
-      <p class="muted">Verificando enlace…</p>
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="muted">Verificando el enlace…</p>
     </section>
     <section id="unavailable" class="card center" hidden>
-      <div class="icon">⏳</div>
+      <div class="icon" aria-hidden="true">ISIM</div>
       <h1>Enlace no disponible</h1>
       <p class="muted">El enlace venció, fue desactivado o no existe. Solicite un nuevo enlace en el centro médico.</p>
     </section>
     <section id="auth" class="card auth" hidden>
-      <div class="portal-pill">🔒 Acceso seguro · Información cifrada</div>
-      <img class="auth-logo" src="/logo.png" alt="Instituto de Salud Integral de la Mujer">
-      <h1>Exámenes médicos en línea</h1>
+      <p class="portal-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="9.5" rx="1.5"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
+        Acceso seguro e información cifrada
+      </p>
+      <h1>Consulte sus exámenes</h1>
       <p class="muted" id="authIntro">Ingrese su número de cédula dos veces para confirmar su identidad.</p>
       <form id="authForm" autocomplete="off">
         <label class="field">
@@ -61,10 +66,10 @@
       </div>
       <nav class="tabs" role="tablist" aria-label="Documentos compartidos">
         <button type="button" class="tab on" data-tab="examenes" role="tab" aria-selected="true">
-          EXÁMENES <span class="tab-count" id="tabExamCount">0</span>
+          Exámenes <span class="tab-count" id="tabExamCount">0</span>
         </button>
         <button type="button" class="tab" data-tab="recetas" role="tab" aria-selected="false">
-          RECETAS <span class="tab-count" id="tabRecetaCount">0</span>
+          Recetas <span class="tab-count" id="tabRecetaCount">0</span>
         </button>
       </nav>
 

@@ -325,9 +325,9 @@
     const nombre = manifest.paciente?.nombre || 'Paciente';
     $('#resultHeader').innerHTML =
       '<div class="result-head">' +
-        '<div><div class="eyebrow">Exámenes y recetas médicas en línea</div>' +
-        '<div class="patient">' + esc(nombre) + '</div>' +
-        '<div class="muted">' + esc(inst.nombre || 'Instituto de Salud Integral de la Mujer') + '</div></div>' +
+        '<div><p class="result-kicker">Resultados de</p>' +
+        '<h1 class="patient">' + esc(nombre) + '</h1>' +
+        '<p class="institution">' + esc(inst.nombre || 'Instituto de Salud Integral de la Mujer') + '</p></div>' +
       '</div>';
 
     pintarTipos();
@@ -374,7 +374,7 @@
     }
     contenedor.innerHTML = state.recetas.map((receta, index) => {
       const numero = String(receta.numero || '').padStart(5, '0');
-      const medico = [receta.medico, receta.especialidad].filter(Boolean).join(' · ');
+      const medico = [receta.medico, receta.especialidad].filter(Boolean).join(', ');
       const archivo = receta.archivo;
       const acciones = (receta.html
           ? '<button type="button" class="btn-accion pdf" data-receta="' + index + '" title="Ver la receta con el mismo diseño del sistema ISIM">' + ICONOS.ver + '<span>Abrir</span></button>'
@@ -453,7 +453,7 @@
       return;
     }
     contenedor.innerHTML = lista.map(({ e, i }) => {
-      const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
+      const medico = [e.medico, e.especialidad].filter(Boolean).join(', ');
       const desc = descripcionExamen(e);
       const analisis = analisisExamen(e);
       const vencido = estaVencido(e);
@@ -517,7 +517,7 @@
     if (!e) return;
     examenActual = indice;
     const inst = state.manifest?.institucion || {};
-    const medico = [e.medico, e.especialidad].filter(Boolean).join(' · ');
+    const medico = [e.medico, e.especialidad].filter(Boolean).join(', ');
     const vencido = estaVencido(e);
     const hasta = e.disponibleHasta ? fmtD(e.disponibleHasta) : '';
     $('#modalTitle').textContent = e.titulo || 'Resultado';
@@ -583,7 +583,7 @@
     if (!receta) return;
     const numero = String(receta.numero || '').padStart(5, '0');
     const archivo = receta.archivo;
-    const medico = [receta.medico, receta.especialidad].filter(Boolean).join(' · ');
+    const medico = [receta.medico, receta.especialidad].filter(Boolean).join(', ');
     $('#modalTitle').textContent = 'Receta N.º ' + numero;
     modalBody.innerHTML =
       '<div class="detalle-meta"><span class="badge">Receta médica</span>' +
