@@ -393,19 +393,23 @@ body{
 .toolbar select:focus{border-color:var(--p-vital);outline:2px solid var(--p-vital);outline-offset:1px}
 .contador{font-size:11.5px;color:var(--p-muted);margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* ---------------- Exámenes como registros ---------------- */
+/* ---------------- Exámenes como registros enmarcados ---------------- */
 .exams-list{display:block}
 .exam-card{
   display:flex;
   flex-direction:column;
   gap:10px;
-  padding:24px 0;
-  border:0;
-  border-bottom:1px solid var(--p-line);
-  border-radius:0;
-  background:transparent;
-  box-shadow:none;
+  margin:0 0 14px;
+  padding:20px 22px;
+  border:1px solid var(--p-line);
+  border-left:3px solid var(--p-vital);
+  border-radius:14px;
+  background:var(--p-paper);
+  box-shadow:0 1px 2px rgba(22,33,43,.035);
+  transition:border-color .15s,box-shadow .15s;
 }
+.exam-card:last-child{margin-bottom:0}
+.exam-card:hover{border-color:var(--p-line-fuerte);box-shadow:0 4px 14px rgba(22,33,43,.06)}
 .exam-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .exam-card-title{flex:1;min-width:0}
 .exam-type{font-size:12px;font-weight:600;color:var(--p-vital-ink);letter-spacing:0;text-transform:none}
@@ -448,7 +452,7 @@ body{
 }
 .exam-card-estado{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .exam-card-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.exam-card--vencida{background:transparent;color:#6B7785}
+.exam-card--vencida{background:var(--p-paper);color:#6B7785;border-left-color:var(--p-line-fuerte)}
 .exam-card--vencida h3,.exam-card--vencida .exam-type{color:#6B7785}
 .exam-card--vencida .exam-card-sec p{color:#6B7785}
 
@@ -494,15 +498,20 @@ body{
   font-size:13px;
 }
 
-/* ---------------- Recetas ---------------- */
+/* ---------------- Recetas enmarcadas ---------------- */
 .recetas-list{display:block}
 .receta-card{
-  padding:24px 0;
-  border:0;
-  border-bottom:1px solid var(--p-line);
-  border-radius:0;
-  background:transparent;
+  margin:0 0 14px;
+  padding:20px 22px;
+  border:1px solid var(--p-line);
+  border-left:3px solid var(--p-petrol);
+  border-radius:14px;
+  background:var(--p-paper);
+  box-shadow:0 1px 2px rgba(22,33,43,.035);
+  transition:border-color .15s,box-shadow .15s;
 }
+.receta-card:last-child{margin-bottom:0}
+.receta-card:hover{border-color:var(--p-line-fuerte);box-shadow:0 4px 14px rgba(22,33,43,.06)}
 .receta-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .receta-head h3{
   margin:3px 0 0;
@@ -695,6 +704,9 @@ body.modal-open{overflow:hidden}
   .modal-foot{padding:14px 20px}
   .files{grid-template-columns:1fr}
   .footer{margin-top:28px}
+}
+@media(max-width:640px){
+  .exam-card,.receta-card{padding:16px;border-radius:12px;margin-bottom:12px}
 }
 @media(max-width:460px){
   .brand-sub{display:none}
